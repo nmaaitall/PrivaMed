@@ -1,93 +1,84 @@
----
-title: PrivaMed
-emoji: 🏥
-colorFrom: blue
-colorTo: blue
-sdk: docker
-pinned: false
----
-
 # PrivaMed - Federated Learning for Medical AI
 
-A privacy-preserving federated learning system that trains AI models across multiple hospitals without sharing patient data.
+A privacy-preserving federated learning system that trains a shared AI model across multiple hospitals without sharing patient data.
 
-## 🎯 Live Demo
-[Try PrivaMed](https://huggingface.co/spaces/NMMAITA/PrivaMed)
+## Live Demo
+[Try PrivaMed](https://privamed.onrender.com)
 
-## 🔬 What It Does
+## How It Works
 
-PrivaMed enables hospitals to collaboratively train powerful medical AI models while keeping patient data completely private. The system currently supports:
+Each hospital trains on its own local data. Only model weights are sent to the central server, and raw patient data never leaves the hospital. The server aggregates the weights with the FedAvg algorithm and sends a stronger global model back to every hospital.
 
-- **Diabetes Risk Assessment** - 76.6% accuracy
-- **Heart Disease Prediction** - 83.4% accuracy
-- **Cancer Screening** - Coming Soon
+## Data Pipeline
 
-## 🛡️ How It Works
+All hospitals and the server share one deterministic pipeline (`data.py`):
 
-1. **Local Training**: Each hospital trains on its own data - nothing leaves their servers
-2. **Weight Sharing**: Only model parameters are sent to the central server
-3. **FedAvg Aggregation**: The server combines weights to create a stronger global model
-4. **Privacy Guaranteed**: Raw patient data never transmitted or stored externally
+- **Duplicate removal.** `heart.csv` has 1025 rows but only 302 unique patients, and duplicates in both train and test inflate accuracy.
+- **Stratified, shuffled train/test split** (80/20, fixed seed).
+- **Missing values.** In the diabetes data, impossible zeros (Glucose, BloodPressure, SkinThickness, Insulin, BMI) are replaced with the training median.
+- **Standardization** fitted on the training split only, so no information leaks from the test set.
+- **Stratified partition** of the training data between hospitals.
 
-## 📊 Features
+The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, so the web app transforms user input exactly the way the model was trained.
 
-- **Federated Training Dashboard**: Real-time visualization of distributed training
-- **Multi-Disease Prediction**: Instant risk assessment for diabetes and heart disease
-- **Scalable Architecture**: Easily add new disease models
-- **HIPAA/GDPR Compliant**: Privacy by design
+## Project Structure
 
-## 🏗️ Project Structure
-```
-PrivaMed/
-├── app.py                  # Flask web application
-├── server.py               # Federated aggregation server
-├── client.py               # Hospital client simulation
-├── model.py                # Neural network definition
-├── diabetes_model.keras    # Trained diabetes model
-├── heart_model.keras       # Trained heart disease model
-├── templates/
-│   ├── landing.html       # Marketing page
-│   ├── index.html         # Training dashboard
-│   └── predict.html       # Prediction interface
-├── diabetes.csv           # Diabetes dataset
-└── heart.csv              # Heart disease dataset
-```
+- `data.py` - Shared data pipeline (split, preprocessing, hospital partitions)
+- `model.py` - Neural network model
+- `client.py` - Hospital client (local training)
+- `server.py` - Central server (FedAvg aggregation, evaluation, saves the best model)
+- `app.py` - Flask web application
+- `results.py` - Plot the latest training run from `training_results.json`
+- `templates/` - Web interface
 
-## 🚀 Quick Start
+## Installation
+
 ```bash
 pip install -r requirements.txt
+```
+
+## Usage
+
+```bash
 python3 app.py
 ```
 
-Open `http://localhost:8000`
+Then open http://localhost:8000
 
-## 📈 Results
+To train from the terminal instead (3 terminals):
 
-- **Diabetes Model**: 76.6% accuracy (3 federated rounds)
-- **Heart Disease Model**: 83.4% accuracy (3 federated rounds)
-- **Zero data sharing** between simulated hospitals
+```bash
+python3 server.py diabetes.csv 5 2
+python3 client.py 0 diabetes.csv 2
+python3 client.py 1 diabetes.csv 2
+```
 
-## 🛠️ Tech Stack
+## Results
+
+2 hospitals, 5 federated rounds, evaluated on a held-out test set that no hospital trained on:
+
+| Dataset | Accuracy | AUC | Recall |
+|---|---|---|---|
+| Diabetes (768 patients) | ~71-74% | ~0.81 | ~0.56 |
+| Heart Disease (302 unique patients) | ~77% | ~0.85 | ~0.79 |
+
+Each round reports accuracy, AUC, recall, precision and F1. Recall matters most in a medical setting because a missed patient costs more than a false alarm.
+
+> PrivaMed is a research and portfolio project. Its predictions are not medical advice.
+
+## Tech Stack
 
 - Python 3.9
-- Flower (Federated Learning)
-- TensorFlow/Keras
+- Flower (flwr)
+- TensorFlow
+- scikit-learn
 - Flask
 - Pandas
-- Chart.js
+- Matplotlib
 
-## 💡 Use Cases
-
-- Multi-hospital disease prediction
-- Privacy-preserving medical research
-- Collaborative AI training without data centralization
-- HIPAA-compliant machine learning
-
-## 📫 Contact
+## Contact
 
 - GitHub: [nmaaitallh](https://github.com/nmaaitallh)
 - LinkedIn: [Nour Maaita](https://www.linkedin.com/in/nour-maaita-197733243/)
-
----
 
 © 2026 Nour Maaita. All rights reserved.

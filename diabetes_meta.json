@@ -1,0 +1,56 @@
+{
+  "dataset": "diabetes",
+  "best_round": 3,
+  "num_rounds": 5,
+  "num_clients": 2,
+  "train_size": 614,
+  "test_size": 154,
+  "metrics": {
+    "loss": 0.5028,
+    "accuracy": 0.7078,
+    "auc": 0.8139,
+    "recall": 0.5556,
+    "precision": 0.5882,
+    "f1": 0.5714
+  },
+  "preprocessing": {
+    "feature_names": [
+      "Pregnancies",
+      "Glucose",
+      "BloodPressure",
+      "SkinThickness",
+      "Insulin",
+      "BMI",
+      "DiabetesPedigreeFunction",
+      "Age"
+    ],
+    "zero_as_missing_medians": {
+      "Glucose": 117.0,
+      "BloodPressure": 72.0,
+      "SkinThickness": 29.0,
+      "Insulin": 125.0,
+      "BMI": 32.400001525878906
+    },
+    "mean": [
+      3.819218158721924,
+      121.67101287841797,
+      72.14006805419922,
+      29.04234504699707,
+      137.70521545410156,
+      32.44820785522461,
+      0.4774276912212372,
+      33.366451263427734
+    ],
+    "std": [
+      3.31144380569458,
+      29.979354858398438,
+      12.26512622833252,
+      8.884611129760742,
+      78.70064544677734,
+      6.8185625076293945,
+      0.33003124594688416,
+      11.8237943649292
+    ],
+    "target_name": "Outcome"
+  }
+}
