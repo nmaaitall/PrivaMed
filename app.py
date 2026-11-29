@@ -3,7 +3,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 
 import numpy as np
 import tensorflow as tf
@@ -18,7 +17,11 @@ app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB upload limit
 os.makedirs("uploads", exist_ok=True)
 
 NUM_ROUNDS = 5
-NUM_CLIENTS = 2
+ALLOWED_HOSPITALS = {2, 3, 5, 8, 10}
+ALLOWED_ALPHAS = {0.0, 1.0, 0.3}  # 0 = IID, 1.0 = non-IID, 0.3 = very non-IID
+RESULTS_FILE = "training_results.json"
+HOSPITALS_FILE = "hospitals.json"
+LOG_FILE = "training.log"
 
 training_status = {"running": False, "finished": False, "error": None}
 
@@ -61,28 +64,41 @@ def load_artifacts(name):
     return _model_cache[name]["model"], _model_cache[name]["meta"]
 
 
-def run_training(file_path):
+def run_training(file_path, num_hospitals, alpha):
     training_status.update(running=True, finished=False, error=None)
+    write_json_atomic(RESULTS_FILE, [])
+    write_json_atomic(HOSPITALS_FILE, {})
 
-    write_json_atomic("training_results.json", [])
-
-    python = sys.executable
-    server = subprocess.Popen(
-        [python, "server.py", file_path, str(NUM_ROUNDS), str(NUM_CLIENTS)]
-    )
-    time.sleep(3)
-    clients = [
-        subprocess.Popen([python, "client.py", str(i), file_path, str(NUM_CLIENTS)])
-        for i in range(NUM_CLIENTS)
+    command = [
+        sys.executable, "simulate.py",
+        "--data", file_path,
+        "--hospitals", str(num_hospitals),
+        "--alpha", str(alpha),
+        "--rounds", str(NUM_ROUNDS),
     ]
+    with open(LOG_FILE, "w") as log:
+        result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
 
-    server.wait()
-    for c in clients:
-        c.wait()
-
-    if server.returncode != 0:
-        training_status["error"] = "Training failed. Check the server logs."
+    if result.returncode != 0:
+        training_status["error"] = last_log_line() or "Training failed. Check training.log."
     training_status.update(running=False, finished=True)
+
+
+def last_log_line():
+    try:
+        with open(LOG_FILE) as f:
+            lines = [line.strip() for line in f if line.strip()]
+        return lines[-1][:300] if lines else None
+    except FileNotFoundError:
+        return None
+
+
+def read_json(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return default
 
 
 @app.route("/")
@@ -136,6 +152,14 @@ def start_training():
     if training_status["running"]:
         return jsonify({"status": "already running"})
 
+    try:
+        num_hospitals = int(request.form.get("hospitals", 5))
+        alpha = float(request.form.get("alpha", 1.0))
+    except ValueError:
+        return jsonify({"status": "error", "error": "Invalid training settings"}), 400
+    if num_hospitals not in ALLOWED_HOSPITALS or alpha not in ALLOWED_ALPHAS:
+        return jsonify({"status": "error", "error": "Invalid training settings"}), 400
+
     file_path = "diabetes.csv"
 
     if "file" in request.files and request.files["file"].filename != "":
@@ -149,24 +173,19 @@ def start_training():
         if error:
             return jsonify({"status": "error", "error": error}), 400
 
-    thread = threading.Thread(target=run_training, args=(file_path,), daemon=True)
+    thread = threading.Thread(target=run_training, args=(file_path, num_hospitals, alpha), daemon=True)
     thread.start()
     return jsonify({"status": "started"})
 
 
 @app.route("/status")
 def status():
-    results = []
-    try:
-        with open("training_results.json", "r") as f:
-            results = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError):
-        results = []
     return jsonify({
         "running": training_status["running"],
         "finished": training_status["finished"],
         "error": training_status["error"],
-        "rounds": results,
+        "setup": read_json(HOSPITALS_FILE, {}),
+        "rounds": read_json(RESULTS_FILE, []),
     })
 
 

@@ -1,0 +1,81 @@
+"""Run a PrivaMed federated training simulation.
+
+Example:
+    python simulate.py --data diabetes.csv --hospitals 5 --alpha 0.3 --rounds 5
+
+--alpha 0    every hospital has the same mix of patients (IID)
+--alpha 1.0  hospitals differ moderately (non-IID)
+--alpha 0.3  hospitals differ strongly (very non-IID)
+"""
+
+import argparse
+import json
+import os
+import sys
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
+# PrivaMed is about privacy: do not send usage telemetry to Flower
+os.environ["FLWR_TELEMETRY_ENABLED"] = "0"
+# simulated hospitals run in separate worker processes and must import our modules
+os.environ["PYTHONPATH"] = BASE_DIR + os.pathsep + os.environ.get("PYTHONPATH", "")
+
+from flwr.simulation import run_simulation  # noqa: E402
+
+from client import app as client_app  # noqa: E402
+from data import hospital_stats, write_json_atomic  # noqa: E402
+from server import RESULTS_FILE, make_server_app  # noqa: E402
+
+HOSPITALS_FILE = "hospitals.json"
+
+
+def main():
+    parser = argparse.ArgumentParser(description="PrivaMed federated simulation")
+    parser.add_argument("--data", default="diabetes.csv")
+    parser.add_argument("--hospitals", type=int, default=5)
+    parser.add_argument("--alpha", type=float, default=1.0)
+    parser.add_argument("--rounds", type=int, default=5)
+    parser.add_argument("--epochs", type=int, default=5)
+    args = parser.parse_args()
+
+    if not 2 <= args.hospitals <= 10:
+        sys.exit("--hospitals must be between 2 and 10")
+
+    data_path = os.path.abspath(args.data)
+    write_json_atomic(
+        HOSPITALS_FILE,
+        {
+            "num_hospitals": args.hospitals,
+            "alpha": args.alpha,
+            "hospitals": hospital_stats(data_path, args.hospitals, args.alpha),
+        },
+    )
+
+    server_app = make_server_app({
+        "data-path": data_path,
+        "num-server-rounds": args.rounds,
+        "num-hospitals": args.hospitals,
+        "alpha": args.alpha,
+        "local-epochs": args.epochs,
+    })
+
+    run_simulation(
+        server_app=server_app,
+        client_app=client_app,
+        num_supernodes=args.hospitals,
+        backend_config={
+            "client_resources": {"num_cpus": 1, "num_gpus": 0.0},
+            "init_args": {"num_cpus": min(os.cpu_count() or 1, 4), "include_dashboard": False},
+        },
+    )
+
+    # run_simulation logs failures instead of raising, so check the results
+    with open(RESULTS_FILE) as f:
+        completed = len(json.load(f))
+    if completed < args.rounds + 1:
+        sys.exit(f"Training did not finish: {completed - 1}/{args.rounds} rounds completed")
+    print(f"Training finished: {args.rounds} rounds with {args.hospitals} hospitals")
+
+
+if __name__ == "__main__":
+    main()

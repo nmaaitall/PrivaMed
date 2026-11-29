@@ -14,37 +14,54 @@
         header a { color: #94a3b8; font-size: 14px; text-decoration: none; }
         header a:hover { color: #38bdf8; }
         .container { max-width: 1100px; margin: 40px auto; padding: 0 20px; }
-        .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+        .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 30px; }
         .card { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; }
         .card h3 { color: #94a3b8; font-size: 13px; margin-bottom: 8px; }
         .card .value { font-size: 28px; font-weight: bold; color: #38bdf8; }
-        .hospitals { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 30px; }
-        .hospital { background: #1e293b; border-radius: 12px; padding: 20px; border: 1px solid #334155; }
-        .hospital h3 { font-size: 15px; margin-bottom: 8px; }
+        .card .hint { color: #64748b; font-size: 12px; margin-top: 6px; }
+        .setup { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; display: grid; grid-template-columns: 1.4fr 1fr 1.4fr; gap: 20px; align-items: start; }
+        .setup h3 { color: #94a3b8; font-size: 13px; margin-bottom: 10px; }
+        .setup select { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 12px; color: #e2e8f0; font-size: 14px; }
+        .setup select:focus { outline: none; border-color: #38bdf8; }
+        .setup .help { color: #64748b; font-size: 12px; margin-top: 8px; line-height: 1.5; }
+        .setup input[type=file] { display: none; }
+        .upload-label { display: inline-block; padding: 10px 20px; background: #334155; border-radius: 8px; cursor: pointer; font-size: 14px; color: #e2e8f0; }
+        .upload-label:hover { background: #475569; }
+        .file-name { margin-top: 10px; font-size: 13px; color: #38bdf8; }
+        .hospitals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 30px; }
+        .hospital { background: #1e293b; border-radius: 12px; padding: 16px; border: 1px solid #334155; }
+        .hospital h3 { font-size: 14px; margin-bottom: 6px; }
+        .hospital .meta { color: #94a3b8; font-size: 12px; margin-bottom: 8px; }
+        .bar { height: 6px; background: #334155; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
+        .bar div { height: 100%; background: #f87171; }
+        .bar-label { color: #64748b; font-size: 11px; margin-bottom: 10px; }
         .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
         .badge.idle { background: #334155; color: #94a3b8; }
         .badge.training { background: #0c4a6e; color: #38bdf8; }
         .badge.done { background: #064e3b; color: #34d399; }
+        .empty { color: #475569; font-size: 14px; grid-column: 1 / -1; }
         .btn { background: #38bdf8; color: #0f172a; border: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; }
         .btn:hover { background: #7dd3fc; }
         .btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
-        .upload-box { background: #1e293b; border-radius: 12px; padding: 24px; border: 2px dashed #334155; margin-bottom: 30px; text-align: center; }
-        .upload-box h3 { color: #94a3b8; font-size: 14px; margin-bottom: 12px; }
-        .upload-box input { display: none; }
-        .upload-label { display: inline-block; padding: 10px 24px; background: #334155; border-radius: 8px; cursor: pointer; font-size: 14px; color: #e2e8f0; }
-        .upload-label:hover { background: #475569; }
-        .file-name { margin-top: 10px; font-size: 13px; color: #38bdf8; }
         .rounds { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; }
         .rounds h2 { margin-bottom: 16px; font-size: 16px; color: #94a3b8; }
-        .round-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+        .round-row { display: grid; grid-template-columns: repeat(5, 1fr); padding: 12px 0; border-bottom: 1px solid #334155; font-size: 14px; }
         .round-row:last-child { border-bottom: none; }
+        .round-row.head { color: #64748b; font-size: 12px; }
         .status-bar { background: #1e293b; border-radius: 12px; padding: 20px 24px; border: 1px solid #334155; margin-bottom: 30px; display: flex; align-items: center; justify-content: space-between; }
-        .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; margin-right: 10px; display: inline-block; }
+        .status-bar.error { border-color: #f87171; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; display: inline-block; }
         .dot.active { background: #38bdf8; animation: pulse 1s infinite; }
+        .dot.error { background: #f87171; }
         @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
         .charts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 30px; }
         .chart-box { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; }
         .chart-box h3 { color: #94a3b8; font-size: 14px; margin-bottom: 16px; }
+        .section-title { color: #94a3b8; font-size: 14px; margin-bottom: 12px; }
+        @media (max-width: 900px) {
+            .cards, .hospitals { grid-template-columns: repeat(2, 1fr); }
+            .setup, .charts { grid-template-columns: 1fr; }
+        }
     </style>
 </head>
 <body>
@@ -58,53 +75,76 @@
     <div class="container">
         <div class="cards">
             <div class="card">
-                <h3>HOSPITALS CONNECTED</h3>
-                <div class="value">2</div>
+                <h3>HOSPITALS</h3>
+                <div class="value" id="hospitalsCount">—</div>
             </div>
             <div class="card">
-                <h3>BEST ACCURACY</h3>
-                <div class="value" id="bestAccuracy">—</div>
+                <h3>ACCURACY</h3>
+                <div class="value" id="accuracyValue">—</div>
             </div>
             <div class="card">
-                <h3>ROUNDS COMPLETED</h3>
-                <div class="value" id="roundsCount">0</div>
+                <h3>AUC</h3>
+                <div class="value" id="aucValue">—</div>
+            </div>
+            <div class="card">
+                <h3>RECALL</h3>
+                <div class="value" id="recallValue">—</div>
+                <div class="hint">Share of sick patients the model catches</div>
             </div>
         </div>
-        <div class="upload-box">
-            <h3>Upload your hospital dataset (CSV) or use default Diabetes dataset</h3>
-            <label class="upload-label" for="csvFile">Choose CSV File</label>
-            <input type="file" id="csvFile" accept=".csv" onchange="showFileName()">
-            <div class="file-name" id="fileName">Using default: diabetes.csv</div>
+
+        <div class="setup">
+            <div>
+                <h3>DATASET</h3>
+                <label class="upload-label" for="csvFile">Choose CSV File</label>
+                <input type="file" id="csvFile" accept=".csv" onchange="showFileName()">
+                <div class="file-name" id="fileName">Using default: diabetes.csv</div>
+            </div>
+            <div>
+                <h3>NUMBER OF HOSPITALS</h3>
+                <select id="hospitalsSelect">
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="5" selected>5</option>
+                    <option value="8">8</option>
+                    <option value="10">10</option>
+                </select>
+            </div>
+            <div>
+                <h3>PATIENT DISTRIBUTION</h3>
+                <select id="alphaSelect">
+                    <option value="0">Similar hospitals (IID)</option>
+                    <option value="1.0" selected>Different hospitals (non-IID, α = 1.0)</option>
+                    <option value="0.3">Very different hospitals (non-IID, α = 0.3)</option>
+                </select>
+                <div class="help">Real hospitals see different patients. Lower α means each hospital's mix of sick and healthy patients differs more.</div>
+            </div>
         </div>
-        <div class="status-bar">
+
+        <div class="status-bar" id="statusBar">
             <div style="display:flex; align-items:center;">
                 <span class="dot" id="statusDot"></span>
                 <span id="statusText" style="margin-left:10px;">Ready to train</span>
             </div>
             <button class="btn" id="trainBtn" onclick="startTraining()">Start Federated Training</button>
         </div>
-        <div class="hospitals">
-            <div class="hospital">
-                <h3>Hospital A</h3>
-                <p style="color:#64748b; font-size:13px; margin-bottom:10px;">Local data — never shared</p>
-                <span class="badge idle" id="h0badge">Idle</span>
-            </div>
-            <div class="hospital">
-                <h3>Hospital B</h3>
-                <p style="color:#64748b; font-size:13px; margin-bottom:10px;">Local data — never shared</p>
-                <span class="badge idle" id="h1badge">Idle</span>
-            </div>
+
+        <div class="section-title">Hospitals (local data never leaves each hospital)</div>
+        <div class="hospitals" id="hospitalsGrid">
+            <p class="empty">Hospitals appear here when training starts.</p>
         </div>
+
         <div class="charts">
             <div class="chart-box">
                 <h3>Loss per Round</h3>
                 <canvas id="lossChart"></canvas>
             </div>
             <div class="chart-box">
-                <h3>Accuracy per Round</h3>
-                <canvas id="accuracyChart"></canvas>
+                <h3>Test Metrics per Round</h3>
+                <canvas id="metricsChart"></canvas>
             </div>
         </div>
+
         <div class="rounds">
             <h2>Training Rounds</h2>
             <div id="roundsTable">
@@ -115,7 +155,10 @@
     <script>
         let polling = null;
         let lossChart = null;
-        let accuracyChart = null;
+        let metricsChart = null;
+        let hospitalState = 'idle';
+
+        const axis = { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } } };
 
         function showFileName() {
             const file = document.getElementById('csvFile').files[0];
@@ -123,83 +166,158 @@
         }
 
         function initCharts() {
+            // the dashboard keeps working without charts if Chart.js fails to load
+            if (typeof Chart === 'undefined') return;
             lossChart = new Chart(document.getElementById('lossChart'), {
                 type: 'line',
                 data: { labels: [], datasets: [{ label: 'Loss', data: [], borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.1)', tension: 0.3, fill: true }] },
-                options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } } } }
+                options: { plugins: { legend: { display: false } }, scales: axis }
             });
-            accuracyChart = new Chart(document.getElementById('accuracyChart'), {
+            metricsChart = new Chart(document.getElementById('metricsChart'), {
                 type: 'line',
-                data: { labels: [], datasets: [{ label: 'Accuracy', data: [], borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,0.1)', tension: 0.3, fill: true }] },
-                options: { plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } } } }
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: 'Accuracy', data: [], borderColor: '#34d399', tension: 0.3 },
+                        { label: 'AUC', data: [], borderColor: '#a78bfa', tension: 0.3 },
+                        { label: 'Recall', data: [], borderColor: '#f87171', tension: 0.3 }
+                    ]
+                },
+                options: {
+                    plugins: { legend: { labels: { color: '#94a3b8' } } },
+                    scales: { ...axis, y: { ...axis.y, min: 0, max: 100 } }
+                }
             });
+        }
+
+        function pct(v) { return (v * 100).toFixed(1) + '%'; }
+
+        function setStatus(text, mode) {
+            document.getElementById('statusText').textContent = text;
+            const dot = document.getElementById('statusDot');
+            dot.className = 'dot' + (mode === 'running' ? ' active' : mode === 'error' ? ' error' : '');
+            document.getElementById('statusBar').className = 'status-bar' + (mode === 'error' ? ' error' : '');
+        }
+
+        function setButton(running) {
+            const btn = document.getElementById('trainBtn');
+            btn.disabled = running;
+            btn.textContent = running ? 'Training...' : 'Start Federated Training';
         }
 
         function startTraining() {
             const formData = new FormData();
             const fileInput = document.getElementById('csvFile');
             if (fileInput.files.length > 0) formData.append('file', fileInput.files[0]);
-            fetch('/start_training', { method: 'POST', body: formData }).then(() => {
-                document.getElementById('trainBtn').disabled = true;
-                document.getElementById('trainBtn').textContent = 'Training...';
-                document.getElementById('statusDot').classList.add('active');
-                document.getElementById('statusText').textContent = 'Training in progress...';
-                document.getElementById('h0badge').className = 'badge training';
-                document.getElementById('h0badge').textContent = 'Training';
-                document.getElementById('h1badge').className = 'badge training';
-                document.getElementById('h1badge').textContent = 'Training';
-                document.getElementById('roundsTable').innerHTML = '';
-                lossChart.data.labels = []; lossChart.data.datasets[0].data = []; lossChart.update();
-                accuracyChart.data.labels = []; accuracyChart.data.datasets[0].data = []; accuracyChart.update();
-                polling = setInterval(pollStatus, 3000);
-            });
+            formData.append('hospitals', document.getElementById('hospitalsSelect').value);
+            formData.append('alpha', document.getElementById('alphaSelect').value);
+
+            setButton(true);
+            fetch('/start_training', { method: 'POST', body: formData })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.status === 'error') {
+                        setButton(false);
+                        setStatus(res.error, 'error');
+                        return;
+                    }
+                    hospitalState = 'training';
+                    setStatus('Preparing hospitals...', 'running');
+                    document.getElementById('hospitalsGrid').innerHTML = '<p class="empty">Assigning patients to hospitals...</p>';
+                    document.getElementById('roundsTable').innerHTML = '';
+                    ['accuracyValue', 'aucValue', 'recallValue'].forEach(id => document.getElementById(id).textContent = '—');
+                    updateCharts([]);
+                    clearInterval(polling);
+                    polling = setInterval(pollStatus, 2000);
+                })
+                .catch(() => { setButton(false); setStatus('Could not reach the server.', 'error'); });
         }
 
         function pollStatus() {
             fetch('/status').then(r => r.json()).then(data => {
-                if (data.rounds.length > 0) {
-                    updateRoundsTable(data.rounds);
-                    updateCharts(data.rounds);
-                    const last = data.rounds[data.rounds.length - 1];
-                    document.getElementById('roundsCount').textContent = last.round;
-                    document.getElementById('bestAccuracy').textContent = (last.accuracy * 100).toFixed(1) + '%';
+                if (data.setup && data.setup.hospitals) renderHospitals(data.setup);
+
+                const rounds = data.rounds || [];
+                if (rounds.length > 0) {
+                    updateRoundsTable(rounds);
+                    updateCharts(rounds);
+                    const last = rounds[rounds.length - 1];
+                    document.getElementById('accuracyValue').textContent = pct(last.accuracy);
+                    document.getElementById('aucValue').textContent = last.auc !== undefined ? last.auc.toFixed(2) : '—';
+                    document.getElementById('recallValue').textContent = last.recall !== undefined ? pct(last.recall) : '—';
                 }
-                if (data.finished) {
-                    clearInterval(polling);
-                    document.getElementById('statusDot').classList.remove('active');
-                    document.getElementById('statusText').textContent = 'Training complete';
-                    document.getElementById('h0badge').className = 'badge done';
-                    document.getElementById('h0badge').textContent = 'Done';
-                    document.getElementById('h1badge').className = 'badge done';
-                    document.getElementById('h1badge').textContent = 'Done';
-                    document.getElementById('trainBtn').disabled = false;
-                    document.getElementById('trainBtn').textContent = 'Train Again';
+
+                if (data.running) {
+                    const done = Math.max(rounds.length - 1, 0);
+                    setStatus(done > 0 ? `Training in progress... round ${done} complete` : 'Training in progress...', 'running');
+                    setButton(true);
+                    if (!polling) polling = setInterval(pollStatus, 2000);
+                    return;
                 }
+
+                clearInterval(polling);
+                polling = null;
+                setButton(false);
+                if (data.error) {
+                    hospitalState = 'idle';
+                    setStatus(data.error, 'error');
+                } else if (data.finished) {
+                    hospitalState = 'done';
+                    setStatus('Training complete', 'done');
+                }
+                if (data.setup && data.setup.hospitals) renderHospitals(data.setup);
+            });
+        }
+
+        function renderHospitals(setup) {
+            document.getElementById('hospitalsCount').textContent = setup.num_hospitals;
+            const grid = document.getElementById('hospitalsGrid');
+            const badge = hospitalState === 'training' ? ['training', 'Training'] : hospitalState === 'done' ? ['done', 'Done'] : ['idle', 'Idle'];
+            grid.innerHTML = '';
+            setup.hospitals.forEach(h => {
+                const card = document.createElement('div');
+                card.className = 'hospital';
+                const positive = Math.round(h.positive_rate * 100);
+                card.innerHTML = `
+                    <h3>Hospital ${String.fromCharCode(65 + h.hospital)}</h3>
+                    <div class="meta">${h.patients} patients</div>
+                    <div class="bar"><div style="width:${positive}%"></div></div>
+                    <div class="bar-label">${positive}% positive cases</div>
+                    <span class="badge ${badge[0]}">${badge[1]}</span>`;
+                grid.appendChild(card);
             });
         }
 
         function updateCharts(rounds) {
+            if (!lossChart || !metricsChart) return;
             const labels = rounds.map(r => 'Round ' + r.round);
             lossChart.data.labels = labels;
             lossChart.data.datasets[0].data = rounds.map(r => r.loss);
             lossChart.update();
-            accuracyChart.data.labels = labels;
-            accuracyChart.data.datasets[0].data = rounds.map(r => (r.accuracy * 100).toFixed(1));
-            accuracyChart.update();
+            metricsChart.data.labels = labels;
+            metricsChart.data.datasets[0].data = rounds.map(r => (r.accuracy * 100).toFixed(1));
+            metricsChart.data.datasets[1].data = rounds.map(r => r.auc !== undefined ? (r.auc * 100).toFixed(1) : null);
+            metricsChart.data.datasets[2].data = rounds.map(r => r.recall !== undefined ? (r.recall * 100).toFixed(1) : null);
+            metricsChart.update();
         }
 
         function updateRoundsTable(rounds) {
             const table = document.getElementById('roundsTable');
-            table.innerHTML = '';
+            table.innerHTML = '<div class="round-row head"><span>Round</span><span>Loss</span><span>Accuracy</span><span>AUC</span><span>Recall</span></div>';
             rounds.forEach(r => {
                 const row = document.createElement('div');
                 row.className = 'round-row';
-                row.innerHTML = `<span>Round ${r.round}</span><span>Loss: ${r.loss}</span><span style="color:#34d399">Accuracy: ${(r.accuracy * 100).toFixed(1)}%</span>`;
+                row.innerHTML = `<span>${r.round === 0 ? 'Initial' : 'Round ' + r.round}</span>
+                    <span>${r.loss}</span>
+                    <span style="color:#34d399">${pct(r.accuracy)}</span>
+                    <span style="color:#a78bfa">${r.auc !== undefined ? r.auc.toFixed(2) : '—'}</span>
+                    <span style="color:#f87171">${r.recall !== undefined ? pct(r.recall) : '—'}</span>`;
                 table.appendChild(row);
             });
         }
 
         initCharts();
+        pollStatus();
     </script>
 </body>
 </html>

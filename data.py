@@ -9,7 +9,11 @@ pipeline, so they all agree on the train/test split and on preprocessing:
    - impossible zero values (e.g. Glucose = 0) are treated as missing and
      replaced with the train median of that column
    - features are standardized with the train mean / std
-4. The train split is divided between hospitals with a stratified partition.
+4. The train split is divided between hospitals:
+   - alpha <= 0: IID, every hospital gets the same mix of sick/healthy patients
+   - alpha > 0: non-IID, label proportions per hospital are drawn from a
+     Dirichlet(alpha) distribution. Small alpha (e.g. 0.3) = very different
+     hospitals, large alpha (e.g. 100) = almost IID.
 
 The fitted preprocessing is saved next to the model as <name>_meta.json so
 the web app transforms user input exactly the way the model was trained.
@@ -123,15 +127,63 @@ def transform(X, prep):
     )
 
 
-def partition(y, num_clients, client_id):
-    """Stratified split of the training indices between hospitals."""
-    rng = np.random.RandomState(SEED)
+MIN_PATIENTS_PER_HOSPITAL = 10
+
+
+def _iid_parts(y, num_clients, rng):
     parts = [[] for _ in range(num_clients)]
     for label in np.unique(y):
         idx = rng.permutation(np.where(y == label)[0])
         for k, chunk in enumerate(np.array_split(idx, num_clients)):
             parts[k].extend(chunk.tolist())
-    return np.array(sorted(parts[client_id]))
+    return parts
+
+
+def _dirichlet_parts(y, num_clients, alpha, rng):
+    labels = np.unique(y)
+    # resample until every hospital has a usable number of patients
+    for _ in range(1000):
+        parts = [[] for _ in range(num_clients)]
+        for label in labels:
+            idx = rng.permutation(np.where(y == label)[0])
+            proportions = rng.dirichlet([alpha] * num_clients)
+            cuts = (np.cumsum(proportions) * len(idx)).astype(int)[:-1]
+            for k, chunk in enumerate(np.split(idx, cuts)):
+                parts[k].extend(chunk.tolist())
+        if min(len(p) for p in parts) >= MIN_PATIENTS_PER_HOSPITAL:
+            return parts
+    raise ValueError(
+        f"Could not give every hospital {MIN_PATIENTS_PER_HOSPITAL}+ patients. "
+        "Use fewer hospitals or a larger alpha."
+    )
+
+
+def partition_all(y, num_clients, alpha=0.0):
+    """Split training indices between all hospitals (deterministic)."""
+    rng = np.random.RandomState(SEED)
+    if alpha <= 0:
+        parts = _iid_parts(y, num_clients, rng)
+    else:
+        parts = _dirichlet_parts(y, num_clients, alpha, rng)
+    return [np.array(sorted(p)) for p in parts]
+
+
+def partition(y, num_clients, client_id, alpha=0.0):
+    return partition_all(y, num_clients, alpha)[client_id]
+
+
+def hospital_stats(file_path, num_clients, alpha=0.0):
+    """Size and share of positive patients per hospital (for the dashboard)."""
+    d = prepare(file_path)
+    y = d["y_train"]
+    return [
+        {
+            "hospital": k,
+            "patients": int(len(idx)),
+            "positive_rate": round(float(y[idx].mean()), 4) if len(idx) else 0.0,
+        }
+        for k, idx in enumerate(partition_all(y, num_clients, alpha))
+    ]
 
 
 def prepare(file_path):
@@ -151,7 +203,7 @@ def prepare(file_path):
     }
 
 
-def load_client_data(file_path, client_id, num_clients):
+def load_client_data(file_path, client_id, num_clients, alpha=0.0):
     d = prepare(file_path)
-    idx = partition(d["y_train"], num_clients, client_id)
+    idx = partition(d["y_train"], num_clients, client_id, alpha)
     return d["X_train"][idx], d["y_train"][idx], d["X_test"], d["y_test"]
