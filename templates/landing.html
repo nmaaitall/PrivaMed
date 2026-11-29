@@ -52,7 +52,7 @@
     </nav>
     <div class="hero">
         <h2>Train AI Together.<br><span>Share Nothing.</span></h2>
-        <p>PrivaMed lets hospitals collaborate to build powerful medical AI models without ever sharing patient data. Privacy guaranteed.</p>
+        <p>PrivaMed lets hospitals collaborate to build powerful medical AI models without ever sharing patient data. With differential privacy, every patient gets a mathematical privacy guarantee.</p>
         <a href="/dashboard">See It In Action</a>
     </div>
     <div class="problem">
@@ -69,8 +69,8 @@
             </div>
             <div class="step">
                 <div class="number">2</div>
-                <h3>Only Weights Are Shared</h3>
-                <p>Instead of data, only the model's learned parameters are sent to the central server.</p>
+                <h3>Only Private Weights Are Shared</h3>
+                <p>Instead of data, only the model's learned parameters are sent. With differential privacy on, each patient's influence is clipped and noise is added first.</p>
             </div>
             <div class="step">
                 <div class="number">3</div>
@@ -84,15 +84,15 @@
         <div class="benefits-grid">
             <div class="benefit">
                 <h3>Patient Privacy Protected</h3>
-                <p>Raw patient data is never transmitted or stored outside your hospital's infrastructure.</p>
+                <p>Raw patient data never leaves the hospital, and differential privacy (DP-SGD) bounds what the shared model can reveal about any single patient.</p>
             </div>
             <div class="benefit">
                 <h3>Better AI with More Data</h3>
                 <p>Collaborate with other hospitals to train on larger, more diverse datasets without sharing them.</p>
             </div>
             <div class="benefit">
-                <h3>HIPAA & GDPR Compliant</h3>
-                <p>Designed from the ground up with privacy regulations in mind.</p>
+                <h3>Measurable Privacy</h3>
+                <p>Choose a privacy budget (ε) and see its effect on accuracy, AUC and recall, so the privacy trade-off is never hidden.</p>
             </div>
             <div class="benefit">
                 <h3>Works with Your Data</h3>
@@ -108,7 +108,7 @@
     <footer>
         PrivaMed — Federated Learning System — Train Together, Share Nothing<br>
         © 2026 Nour Maaita. All rights reserved.<br>
-        <a href="https://github.com/nmaaitallh">GitHub</a> &nbsp;|&nbsp;
+        <a href="https://github.com/nmaaitall">GitHub</a> &nbsp;|&nbsp;
         <a href="https://www.linkedin.com/in/nour-maaita-197733243/">LinkedIn</a>
     </footer>
 </body>

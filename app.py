@@ -19,6 +19,7 @@ os.makedirs("uploads", exist_ok=True)
 NUM_ROUNDS = 5
 ALLOWED_HOSPITALS = {2, 3, 5, 8, 10}
 ALLOWED_ALPHAS = {0.0, 1.0, 0.3}  # 0 = IID, 1.0 = non-IID, 0.3 = very non-IID
+ALLOWED_EPSILONS = {0.0, 8.0, 3.0, 1.0}  # 0 = differential privacy off
 RESULTS_FILE = "training_results.json"
 HOSPITALS_FILE = "hospitals.json"
 LOG_FILE = "training.log"
@@ -64,7 +65,7 @@ def load_artifacts(name):
     return _model_cache[name]["model"], _model_cache[name]["meta"]
 
 
-def run_training(file_path, num_hospitals, alpha):
+def run_training(file_path, num_hospitals, alpha, epsilon):
     training_status.update(running=True, finished=False, error=None)
     write_json_atomic(RESULTS_FILE, [])
     write_json_atomic(HOSPITALS_FILE, {})
@@ -75,6 +76,7 @@ def run_training(file_path, num_hospitals, alpha):
         "--hospitals", str(num_hospitals),
         "--alpha", str(alpha),
         "--rounds", str(NUM_ROUNDS),
+        "--epsilon", str(epsilon),
     ]
     with open(LOG_FILE, "w") as log:
         result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
@@ -155,9 +157,11 @@ def start_training():
     try:
         num_hospitals = int(request.form.get("hospitals", 5))
         alpha = float(request.form.get("alpha", 1.0))
+        epsilon = float(request.form.get("epsilon", 0))
     except ValueError:
         return jsonify({"status": "error", "error": "Invalid training settings"}), 400
-    if num_hospitals not in ALLOWED_HOSPITALS or alpha not in ALLOWED_ALPHAS:
+    if (num_hospitals not in ALLOWED_HOSPITALS or alpha not in ALLOWED_ALPHAS
+            or epsilon not in ALLOWED_EPSILONS):
         return jsonify({"status": "error", "error": "Invalid training settings"}), 400
 
     file_path = "diabetes.csv"
@@ -173,7 +177,7 @@ def start_training():
         if error:
             return jsonify({"status": "error", "error": error}), 400
 
-    thread = threading.Thread(target=run_training, args=(file_path, num_hospitals, alpha), daemon=True)
+    thread = threading.Thread(target=run_training, args=(file_path, num_hospitals, alpha, epsilon), daemon=True)
     thread.start()
     return jsonify({"status": "started"})
 

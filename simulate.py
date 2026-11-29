@@ -6,6 +6,9 @@ Example:
 --alpha 0    every hospital has the same mix of patients (IID)
 --alpha 1.0  hospitals differ moderately (non-IID)
 --alpha 0.3  hospitals differ strongly (very non-IID)
+
+--epsilon 0  no differential privacy
+--epsilon 3  every patient gets a (3, 1e-5) differential privacy guarantee
 """
 
 import argparse
@@ -24,6 +27,7 @@ from flwr.simulation import run_simulation  # noqa: E402
 
 from client import app as client_app  # noqa: E402
 from data import hospital_stats, write_json_atomic  # noqa: E402
+from privacy import DELTA, noise_for_target_epsilon  # noqa: E402
 from server import RESULTS_FILE, make_server_app  # noqa: E402
 
 HOSPITALS_FILE = "hospitals.json"
@@ -36,18 +40,30 @@ def main():
     parser.add_argument("--alpha", type=float, default=1.0)
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--epochs", type=int, default=5)
+    parser.add_argument("--epsilon", type=float, default=0.0,
+                        help="target differential privacy epsilon per patient (0 = off)")
     args = parser.parse_args()
 
     if not 2 <= args.hospitals <= 10:
         sys.exit("--hospitals must be between 2 and 10")
+    if args.epsilon < 0:
+        sys.exit("--epsilon must be 0 (off) or positive")
 
     data_path = os.path.abspath(args.data)
+    hospitals = hospital_stats(data_path, args.hospitals, args.alpha)
+    if args.epsilon > 0:
+        for h in hospitals:
+            h["noise_multiplier"] = round(
+                noise_for_target_epsilon(h["patients"], args.epsilon, args.rounds), 3
+            )
     write_json_atomic(
         HOSPITALS_FILE,
         {
             "num_hospitals": args.hospitals,
             "alpha": args.alpha,
-            "hospitals": hospital_stats(data_path, args.hospitals, args.alpha),
+            "target_epsilon": args.epsilon or None,
+            "delta": DELTA if args.epsilon > 0 else None,
+            "hospitals": hospitals,
         },
     )
 
@@ -57,6 +73,7 @@ def main():
         "num-hospitals": args.hospitals,
         "alpha": args.alpha,
         "local-epochs": args.epochs,
+        "target-epsilon": args.epsilon,
     })
 
     run_simulation(
@@ -74,7 +91,8 @@ def main():
         completed = len(json.load(f))
     if completed < args.rounds + 1:
         sys.exit(f"Training did not finish: {completed - 1}/{args.rounds} rounds completed")
-    print(f"Training finished: {args.rounds} rounds with {args.hospitals} hospitals")
+    privacy = f", epsilon <= {args.epsilon}" if args.epsilon > 0 else ""
+    print(f"Training finished: {args.rounds} rounds with {args.hospitals} hospitals{privacy}")
 
 
 if __name__ == "__main__":

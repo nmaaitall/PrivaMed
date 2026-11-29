@@ -14,12 +14,12 @@
         header a { color: #94a3b8; font-size: 14px; text-decoration: none; }
         header a:hover { color: #38bdf8; }
         .container { max-width: 1100px; margin: 40px auto; padding: 0 20px; }
-        .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 30px; }
+        .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin-bottom: 30px; }
         .card { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; }
         .card h3 { color: #94a3b8; font-size: 13px; margin-bottom: 8px; }
         .card .value { font-size: 28px; font-weight: bold; color: #38bdf8; }
         .card .hint { color: #64748b; font-size: 12px; margin-top: 6px; }
-        .setup { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; display: grid; grid-template-columns: 1.4fr 1fr 1.4fr; gap: 20px; align-items: start; }
+        .setup { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; display: grid; grid-template-columns: 1fr 0.7fr 1.3fr 1.3fr; gap: 20px; align-items: start; }
         .setup h3 { color: #94a3b8; font-size: 13px; margin-bottom: 10px; }
         .setup select { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 12px; color: #e2e8f0; font-size: 14px; }
         .setup select:focus { outline: none; border-color: #38bdf8; }
@@ -35,6 +35,7 @@
         .bar { height: 6px; background: #334155; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
         .bar div { height: 100%; background: #f87171; }
         .bar-label { color: #64748b; font-size: 11px; margin-bottom: 10px; }
+        .dp { color: #a78bfa; font-size: 11px; margin-bottom: 10px; }
         .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
         .badge.idle { background: #334155; color: #94a3b8; }
         .badge.training { background: #0c4a6e; color: #38bdf8; }
@@ -79,6 +80,11 @@
                 <div class="value" id="hospitalsCount">—</div>
             </div>
             <div class="card">
+                <h3>PRIVACY (ε)</h3>
+                <div class="value" id="privacyValue">—</div>
+                <div class="hint" id="privacyHint">Lower ε = stronger patient privacy</div>
+            </div>
+            <div class="card">
                 <h3>ACCURACY</h3>
                 <div class="value" id="accuracyValue">—</div>
             </div>
@@ -118,6 +124,16 @@
                     <option value="0.3">Very different hospitals (non-IID, α = 0.3)</option>
                 </select>
                 <div class="help">Real hospitals see different patients. Lower α means each hospital's mix of sick and healthy patients differs more.</div>
+            </div>
+            <div>
+                <h3>PATIENT PRIVACY</h3>
+                <select id="epsilonSelect">
+                    <option value="0" selected>Off (no differential privacy)</option>
+                    <option value="8">Standard (ε = 8)</option>
+                    <option value="3">Strong (ε = 3)</option>
+                    <option value="1">Very strong (ε = 1)</option>
+                </select>
+                <div class="help">Differential privacy: each hospital clips every patient's influence and adds calibrated noise during training, so the shared model reveals provably little about any single patient.</div>
             </div>
         </div>
 
@@ -211,6 +227,7 @@
             if (fileInput.files.length > 0) formData.append('file', fileInput.files[0]);
             formData.append('hospitals', document.getElementById('hospitalsSelect').value);
             formData.append('alpha', document.getElementById('alphaSelect').value);
+            formData.append('epsilon', document.getElementById('epsilonSelect').value);
 
             setButton(true);
             fetch('/start_training', { method: 'POST', body: formData })
@@ -271,6 +288,10 @@
 
         function renderHospitals(setup) {
             document.getElementById('hospitalsCount').textContent = setup.num_hospitals;
+            document.getElementById('privacyValue').textContent = setup.target_epsilon ? '≤ ' + setup.target_epsilon : 'Off';
+            document.getElementById('privacyHint').textContent = setup.target_epsilon
+                ? `Per patient, δ = ${setup.delta}`
+                : 'Lower ε = stronger patient privacy';
             const grid = document.getElementById('hospitalsGrid');
             const badge = hospitalState === 'training' ? ['training', 'Training'] : hospitalState === 'done' ? ['done', 'Done'] : ['idle', 'Idle'];
             grid.innerHTML = '';
@@ -283,6 +304,7 @@
                     <div class="meta">${h.patients} patients</div>
                     <div class="bar"><div style="width:${positive}%"></div></div>
                     <div class="bar-label">${positive}% positive cases</div>
+                    ${h.noise_multiplier !== undefined ? `<div class="dp">DP noise σ = ${h.noise_multiplier}</div>` : ''}
                     <span class="badge ${badge[0]}">${badge[1]}</span>`;
                 grid.appendChild(card);
             });

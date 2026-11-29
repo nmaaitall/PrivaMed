@@ -4,15 +4,16 @@
   "num_rounds": 5,
   "num_hospitals": 5,
   "alpha": 0.0,
+  "target_epsilon": null,
   "train_size": 241,
   "test_size": 61,
   "metrics": {
-    "loss": 0.5003,
-    "accuracy": 0.7377,
-    "auc": 0.8463,
+    "loss": 0.4897,
+    "accuracy": 0.7541,
+    "auc": 0.855,
     "recall": 0.7273,
-    "precision": 0.7742,
-    "f1": 0.75
+    "precision": 0.8,
+    "f1": 0.7619
   },
   "preprocessing": {
     "feature_names": [

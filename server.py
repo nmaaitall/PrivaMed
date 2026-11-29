@@ -26,6 +26,7 @@ DEFAULTS = {
     "alpha": 1.0,
     "local-epochs": 5,
     "batch-size": 32,
+    "target-epsilon": 0.0,  # 0 = differential privacy off
 }
 
 
@@ -66,6 +67,7 @@ def get_evaluate_fn(cfg):
                     "num_rounds": cfg["num-server-rounds"],
                     "num_hospitals": cfg["num-hospitals"],
                     "alpha": cfg["alpha"],
+                    "target_epsilon": cfg["target-epsilon"] or None,
                     "train_size": int(len(d["y_train"])),
                     "test_size": int(len(y_test)),
                     "metrics": {"loss": round(float(loss), 4), **metrics},
@@ -102,6 +104,8 @@ def run_federation(grid: Grid, cfg: dict) -> None:
             "alpha": float(cfg["alpha"]),
             "local-epochs": int(cfg["local-epochs"]),
             "batch-size": int(cfg["batch-size"]),
+            "target-epsilon": float(cfg["target-epsilon"]),
+            "num-rounds": int(cfg["num-server-rounds"]),
         }),
         evaluate_fn=get_evaluate_fn(cfg),
     )
