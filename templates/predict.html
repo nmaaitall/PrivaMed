@@ -1,303 +1,277 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PrivaMed - Medical Risk Prediction</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; }
-        header { background: #1e293b; padding: 20px 40px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
-        header h1 { color: #38bdf8; font-size: 24px; }
-        header a { color: #94a3b8; font-size: 14px; text-decoration: none; }
-        header a:hover { color: #38bdf8; }
-        .container { max-width: 700px; margin: 40px auto; padding: 0 20px; }
-        h2 { font-size: 22px; margin-bottom: 8px; }
-        .subtitle { color: #94a3b8; font-size: 14px; margin-bottom: 30px; }
-        .diagnosis-select { background: #1e293b; border-radius: 12px; padding: 20px; border: 1px solid #334155; margin-bottom: 20px; }
-        .diagnosis-select label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 8px; }
-        .diagnosis-select select { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 12px 14px; color: #e2e8f0; font-size: 14px; }
-        .diagnosis-select select:focus { outline: none; border-color: #38bdf8; }
-        .form-box { background: #1e293b; border-radius: 12px; padding: 30px; border: 1px solid #334155; }
-        .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; }
-        .field label { display: block; font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
-        .field input, .field select { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 10px 14px; color: #e2e8f0; font-size: 14px; }
-        .field input:focus, .field select:focus { outline: none; border-color: #38bdf8; }
-        .btn { width: 100%; margin-top: 24px; background: #38bdf8; color: #0f172a; border: none; padding: 14px; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; }
-        .btn:hover { background: #7dd3fc; }
-        .result { margin-top: 30px; background: #1e293b; border-radius: 12px; padding: 30px; border: 1px solid #334155; text-align: center; display: none; }
-        .result .risk { font-size: 36px; font-weight: bold; margin-bottom: 8px; }
-        .result .risk.high { color: #f87171; }
-        .result .risk.low { color: #34d399; }
-        .result .prob { color: #94a3b8; font-size: 15px; }
-        .result .disclaimer { color: #64748b; font-size: 12px; margin-top: 14px; }
-        .explain { margin-top: 24px; text-align: left; border-top: 1px solid #334155; padding-top: 20px; }
-        .explain h3 { font-size: 15px; margin-bottom: 4px; }
-        .explain .sub { color: #64748b; font-size: 12px; margin-bottom: 14px; }
-        .contrib { display: grid; grid-template-columns: 170px 1fr 70px; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 8px; }
-        .contrib .name { color: #cbd5e1; }
-        .contrib .name span { color: #64748b; font-size: 12px; }
-        .contrib .track { position: relative; height: 10px; background: #0f172a; border-radius: 5px; }
-        .contrib .track .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #475569; }
-        .contrib .fill { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
-        .contrib .fill.up { left: 50%; background: #f87171; }
-        .contrib .fill.down { right: 50%; background: #34d399; }
-        .contrib .val { text-align: right; font-variant-numeric: tabular-nums; }
-        .contrib .val.up { color: #f87171; }
-        .contrib .val.down { color: #34d399; }
-        .model-info { color: #64748b; font-size: 12px; margin-top: 16px; }
-        .result .confidence { font-size: 18px; margin-top: 8px; }
-        .coming-soon { background: #1e293b; border-radius: 12px; padding: 60px 30px; border: 1px solid #334155; text-align: center; display: none; }
-        .coming-soon h3 { font-size: 24px; color: #94a3b8; margin-bottom: 12px; }
-        .coming-soon p { color: #64748b; font-size: 14px; }
+{% extends "base.html" %}
+
+{% block title %}Risk check · PrivaMed{% endblock %}
+
+{% block head %}
+<style>
+        .layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+
+        /* form */
+        .patient { padding: 22px; }
+        .tabs { display: inline-flex; background: var(--paper); border: 1px solid var(--rule); border-radius: 9px; padding: 4px; gap: 4px; margin-bottom: 24px; }
+        .tabs button { font: inherit; font-size: 14px; border: none; background: none; color: var(--muted); padding: 8px 16px; border-radius: 6px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+        .tabs button .icon { width: 16px; height: 16px; }
+        .tabs button[aria-selected="true"] { background: #fff; color: var(--teal); font-weight: 600; box-shadow: 0 1px 3px rgba(19,36,44,.12); }
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+        .unit { color: var(--faint); font-weight: 400; }
+        .form-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--rule); }
+        .form-foot p { font-size: 12px; color: var(--faint); max-width: 300px; }
+
+        /* report */
+        .report { position: sticky; top: 20px; overflow: hidden; }
+        .report-empty { padding: 56px 28px; text-align: center; color: var(--faint); }
+        .report-empty .icon-chip { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 14px; }
+        .report-empty .icon-chip .icon { width: 26px; height: 26px; }
+        .report-empty strong { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
+        .report-empty svg { margin-bottom: 14px; }
+        .report-body { padding: 24px 26px 22px; }
+        .report-top { display: flex; align-items: center; gap: 14px; }
+        .report-top .icon-chip { width: 44px; height: 44px; border-radius: 12px; }
+        .report-top .icon { width: 22px; height: 22px; }
+        .report.is-high .report-band { background: linear-gradient(90deg, var(--red), #d0644f); }
+        .report.is-low .report-band { background: linear-gradient(90deg, var(--green), #4a9a6a); }
+        .report-band { height: 5px; }
+        .report-kicker { font-size: 13px; color: var(--muted); }
+        .verdict { font-size: 32px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin-top: 2px; }
+        .verdict.high { color: var(--red); }
+        .verdict.low { color: var(--green); }
+        .score-line { color: var(--muted); margin-top: 4px; }
+        .score-line strong { color: var(--ink); font-weight: 600; }
+
+        /* the risk scale: where this patient sits relative to the threshold */
+        .scale { position: relative; margin: 30px 0 34px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--green-tint), var(--red-tint)); border: 1px solid var(--rule); }
+        .scale .zone { position: absolute; top: -1px; bottom: -1px; right: 0; background: var(--red-tint); border: 1px solid #ecc5bd; border-radius: 0 5px 5px 0; }
+        .scale .threshold { position: absolute; top: -9px; bottom: -9px; width: 2px; background: var(--ink); }
+        .scale .threshold span { position: absolute; top: 26px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); white-space: nowrap; }
+        .scale .marker { position: absolute; top: 50%; width: 18px; height: 18px; margin-left: -9px; margin-top: -9px; border-radius: 50%; background: var(--sheet); border: 3px solid var(--ink); }
+        .scale .marker span { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); font-size: 12px; font-weight: 600; white-space: nowrap; }
+        .scale .ends { position: absolute; top: 18px; width: 100%; display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); }
+
+        .why { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 8px; }
+        .why h2 { font-size: 15px; font-weight: 600; }
+        .why .section-note { margin-bottom: 14px; }
+        .contrib { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 52px; align-items: center; gap: 12px; font-size: 13px; padding: 5px 0; }
+        .contrib .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .contrib .name span { color: var(--faint); }
+        .track { position: relative; height: 8px; }
+        .track::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--rule-strong); }
+        .track .fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; }
+        .track .fill.up { left: 50%; background: var(--red); }
+        .track .fill.down { right: 50%; background: var(--green); }
+        .contrib .val { text-align: right; font-weight: 500; }
+        .contrib .val.up { color: var(--red); }
+        .contrib .val.down { color: var(--green); }
+        .contrib .val.none { color: var(--faint); font-weight: 400; }
+
+        .report-foot { border-top: 1px solid var(--rule); padding: 14px 26px; font-size: 12px; color: var(--muted); background: var(--paper); border-radius: 0 0 var(--radius) var(--radius); }
+        .report-foot p + p { margin-top: 4px; }
+        .report-error { padding: 22px 26px; color: var(--red); }
+
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: minmax(0, 1fr); }
+            .report { position: static; }
+        }
+        @media (max-width: 520px) {
+            .form-grid { grid-template-columns: 1fr; }
+        }
     </style>
-</head>
-<body>
-    <header>
-        <h1>PrivaMed</h1>
-        <a href="/dashboard">Back to Dashboard</a>
-    </header>
+{% endblock %}
 
-    <div class="container">
-        <h2>Medical Risk Prediction</h2>
-        <p class="subtitle">Select diagnosis type and enter patient data to get an instant prediction.</p>
-
-        <div class="diagnosis-select">
-            <label>Select Diagnosis Type</label>
-            <select id="diagnosisType" onchange="switchDiagnosis()">
-                <option value="diabetes">Diabetes Risk Assessment</option>
-                <option value="heart">Heart Disease Risk Assessment</option>
-                <option value="cancer">Cancer Screening (Coming Soon)</option>
-            </select>
-        </div>
-
-        <div class="form-box" id="diabetesForm">
-            <div class="form-grid">
-                <div class="field">
-                    <label>Pregnancies</label>
-                    <input type="number" id="pregnancies" placeholder="e.g. 2" min="0">
-                </div>
-                <div class="field">
-                    <label>Glucose (mg/dL)</label>
-                    <input type="number" id="glucose" placeholder="e.g. 120" min="0">
-                </div>
-                <div class="field">
-                    <label>Blood Pressure (mmHg)</label>
-                    <input type="number" id="blood_pressure" placeholder="e.g. 70" min="0">
-                </div>
-                <div class="field">
-                    <label>Skin Thickness (mm)</label>
-                    <input type="number" id="skin_thickness" placeholder="e.g. 20" min="0">
-                </div>
-                <div class="field">
-                    <label>Insulin (μU/mL)</label>
-                    <input type="number" id="insulin" placeholder="e.g. 80" min="0">
-                </div>
-                <div class="field">
-                    <label>BMI</label>
-                    <input type="number" id="bmi" placeholder="e.g. 28.5" step="0.1" min="0">
-                </div>
-                <div class="field">
-                    <label>Diabetes Pedigree</label>
-                    <input type="number" id="diabetes_pedigree" placeholder="e.g. 0.5" step="0.01" min="0">
-                </div>
-                <div class="field">
-                    <label>Age</label>
-                    <input type="number" id="d_age" placeholder="e.g. 35" min="0">
-                </div>
-            </div>
-            <button class="btn" onclick="predict()">Predict Risk</button>
-        </div>
-
-        <div class="form-box" id="heartForm" style="display:none;">
-            <div class="form-grid">
-                <div class="field">
-                    <label>Age</label>
-                    <input type="number" id="h_age" placeholder="e.g. 55" min="0">
-                </div>
-                <div class="field">
-                    <label>Sex</label>
-                    <select id="sex">
-                        <option value="1">Male</option>
-                        <option value="0">Female</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label>Chest Pain Type (0-3)</label>
-                    <input type="number" id="cp" placeholder="0-3" min="0" max="3">
-                </div>
-                <div class="field">
-                    <label>Resting BP (mmHg)</label>
-                    <input type="number" id="trestbps" placeholder="e.g. 130" min="0">
-                </div>
-                <div class="field">
-                    <label>Cholesterol (mg/dL)</label>
-                    <input type="number" id="chol" placeholder="e.g. 250" min="0">
-                </div>
-                <div class="field">
-                    <label>Fasting Blood Sugar > 120</label>
-                    <select id="fbs">
-                        <option value="0">No</option>
-                        <option value="1">Yes</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label>Resting ECG (0-2)</label>
-                    <input type="number" id="restecg" placeholder="0-2" min="0" max="2">
-                </div>
-                <div class="field">
-                    <label>Max Heart Rate</label>
-                    <input type="number" id="thalach" placeholder="e.g. 150" min="0">
-                </div>
-                <div class="field">
-                    <label>Exercise Induced Angina</label>
-                    <select id="exang">
-                        <option value="0">No</option>
-                        <option value="1">Yes</option>
-                    </select>
-                </div>
-                <div class="field">
-                    <label>ST Depression</label>
-                    <input type="number" id="oldpeak" placeholder="e.g. 2.3" step="0.1" min="0">
-                </div>
-                <div class="field">
-                    <label>Slope (0-2)</label>
-                    <input type="number" id="slope" placeholder="0-2" min="0" max="2">
-                </div>
-                <div class="field">
-                    <label>Major Vessels (0-3)</label>
-                    <input type="number" id="ca" placeholder="0-3" min="0" max="3">
-                </div>
-                <div class="field">
-                    <label>Thalassemia (0-3)</label>
-                    <input type="number" id="thal" placeholder="0-3" min="0" max="3">
-                </div>
-            </div>
-            <button class="btn" onclick="predict()">Predict Risk</button>
-        </div>
-
-        <div class="coming-soon" id="comingSoon">
-            <h3>Coming Soon</h3>
-            <p>This diagnosis type will be available in future updates as we train more federated models.</p>
-        </div>
-
-        <div class="result" id="result">
-            <div class="risk" id="riskLabel"></div>
-            <div class="confidence" id="confidenceLabel"></div>
-            <div class="prob" id="probLabel"></div>
-            <div class="explain" id="explain"></div>
-            <div class="model-info" id="modelInfo"></div>
-            <div class="disclaimer">Research demo only. This is not a medical diagnosis or medical advice.</div>
-        </div>
+{% block content %}
+<section class="band">
+    <svg class="icon band-art" width="240" height="240" style="stroke:#fff;stroke-width:0.6" aria-hidden="true"><use href="#i-pulse"/></svg>
+    <div class="band-inner">
+        <h1>Risk check</h1>
+        <p>Enter a patient's values to get a risk score from the federated model, and see which values moved it.</p>
     </div>
+</section>
 
-    <script>
-        function switchDiagnosis() {
-            const type = document.getElementById("diagnosisType").value;
-            const diabetesForm = document.getElementById("diabetesForm");
-            const heartForm = document.getElementById("heartForm");
-            const comingSoon = document.getElementById("comingSoon");
-            const result = document.getElementById("result");
+<main class="page">
+    <div class="layout">
+            <section class="patient sheet">
+                <div class="tabs" role="tablist" aria-label="Condition">
+                    <button type="button" role="tab" id="tab-diabetes" aria-selected="true" onclick="selectDiagnosis('diabetes')"><svg class="icon"><use href="#i-flask"/></svg>Diabetes</button>
+                    <button type="button" role="tab" id="tab-heart" aria-selected="false" onclick="selectDiagnosis('heart')"><svg class="icon"><use href="#i-pulse"/></svg>Heart disease</button>
+                </div>
+                <input type="hidden" id="diagnosisType" value="diabetes">
 
-            result.style.display = "none";
+                <form id="diabetesForm" onsubmit="predict(); return false;">
+                    <div class="form-grid">
+                        <div class="field"><label for="glucose">Glucose <span class="unit">mg/dL</span></label><input type="number" id="glucose" placeholder="120" min="0"></div>
+                        <div class="field"><label for="bmi">BMI</label><input type="number" id="bmi" placeholder="28.5" step="0.1" min="0"></div>
+                        <div class="field"><label for="d_age">Age <span class="unit">years</span></label><input type="number" id="d_age" placeholder="35" min="0"></div>
+                        <div class="field"><label for="pregnancies">Pregnancies</label><input type="number" id="pregnancies" placeholder="2" min="0"></div>
+                        <div class="field"><label for="blood_pressure">Blood pressure <span class="unit">mmHg</span></label><input type="number" id="blood_pressure" placeholder="70" min="0"></div>
+                        <div class="field"><label for="insulin">Insulin <span class="unit">μU/mL</span></label><input type="number" id="insulin" placeholder="80" min="0"></div>
+                        <div class="field"><label for="skin_thickness">Skin thickness <span class="unit">mm</span></label><input type="number" id="skin_thickness" placeholder="20" min="0"></div>
+                        <div class="field"><label for="diabetes_pedigree">Diabetes pedigree</label><input type="number" id="diabetes_pedigree" placeholder="0.5" step="0.01" min="0"></div>
+                    </div>
+                    <div class="form-foot">
+                        <p>Leave a field blank if it is unknown. The training average is used, so it does not move the score.</p>
+                        <button class="btn" type="submit">Check risk</button>
+                    </div>
+                </form>
 
-            if (type === "diabetes") {
-                diabetesForm.style.display = "block";
-                heartForm.style.display = "none";
-                comingSoon.style.display = "none";
-            } else if (type === "heart") {
-                diabetesForm.style.display = "none";
-                heartForm.style.display = "block";
-                comingSoon.style.display = "none";
-            } else {
-                diabetesForm.style.display = "none";
-                heartForm.style.display = "none";
-                comingSoon.style.display = "block";
-            }
+                <form id="heartForm" onsubmit="predict(); return false;" hidden>
+                    <div class="form-grid">
+                        <div class="field"><label for="h_age">Age <span class="unit">years</span></label><input type="number" id="h_age" placeholder="55" min="0"></div>
+                        <div class="field"><label for="sex">Sex</label><select id="sex"><option value="1">Male</option><option value="0">Female</option></select></div>
+                        <div class="field"><label for="cp">Chest pain type <span class="unit">0–3</span></label><input type="number" id="cp" placeholder="0" min="0" max="3"></div>
+                        <div class="field"><label for="trestbps">Resting blood pressure <span class="unit">mmHg</span></label><input type="number" id="trestbps" placeholder="130" min="0"></div>
+                        <div class="field"><label for="chol">Cholesterol <span class="unit">mg/dL</span></label><input type="number" id="chol" placeholder="250" min="0"></div>
+                        <div class="field"><label for="fbs">Fasting blood sugar above 120</label><select id="fbs"><option value="0">No</option><option value="1">Yes</option></select></div>
+                        <div class="field"><label for="restecg">Resting ECG <span class="unit">0–2</span></label><input type="number" id="restecg" placeholder="1" min="0" max="2"></div>
+                        <div class="field"><label for="thalach">Max heart rate <span class="unit">bpm</span></label><input type="number" id="thalach" placeholder="150" min="0"></div>
+                        <div class="field"><label for="exang">Exercise-induced angina</label><select id="exang"><option value="0">No</option><option value="1">Yes</option></select></div>
+                        <div class="field"><label for="oldpeak">ST depression</label><input type="number" id="oldpeak" placeholder="1.0" step="0.1" min="0"></div>
+                        <div class="field"><label for="slope">ST slope <span class="unit">0–2</span></label><input type="number" id="slope" placeholder="1" min="0" max="2"></div>
+                        <div class="field"><label for="ca">Major vessels <span class="unit">0–3</span></label><input type="number" id="ca" placeholder="0" min="0" max="3"></div>
+                        <div class="field"><label for="thal">Thalassemia <span class="unit">0–3</span></label><input type="number" id="thal" placeholder="2" min="0" max="3"></div>
+                    </div>
+                    <div class="form-foot">
+                        <p>Leave a field blank if it is unknown. The training average is used, so it does not move the score.</p>
+                        <button class="btn" type="submit">Check risk</button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="report sheet" id="result" aria-live="polite">
+                <div class="report-empty" id="reportEmpty">
+                    <span class="icon-chip"><svg class="icon"><use href="#i-list"/></svg></span>
+                    <strong>No report yet</strong>
+                    <p>Enter the patient's values and select Check risk.</p>
+                </div>
+                <div id="reportBody" hidden>
+                    <div class="report-band"></div>
+                    <div class="report-body">
+                        <div class="report-top">
+                            <span class="icon-chip" id="reportIcon"><svg class="icon"><use href="#i-pulse"/></svg></span>
+                            <div>
+                                <div class="report-kicker" id="reportKicker"></div>
+                                <div class="verdict" id="riskLabel"></div>
+                            </div>
+                        </div>
+                        <div class="score-line" id="confidenceLabel"></div>
+
+                        <div class="scale" id="scale" aria-hidden="true">
+                            <div class="zone" id="scaleZone"></div>
+                            <div class="threshold" id="scaleThreshold"><span id="scaleThresholdLabel"></span></div>
+                            <div class="marker" id="scaleMarker"><span id="scaleMarkerLabel"></span></div>
+                            <div class="ends"><span>0%</span><span>100%</span></div>
+                        </div>
+                        <p class="section-note" id="probLabel"></p>
+
+                        <div class="why" id="explain"></div>
+                    </div>
+                    <div class="report-foot">
+                        <p id="modelInfo"></p>
+                        <p>Research demo only. This is not a medical diagnosis or medical advice.</p>
+                    </div>
+                </div>
+                <div class="report-error" id="reportError" hidden></div>
+            </section>
+    </div>
+</main>
+{% endblock %}
+
+{% block scripts %}
+<script>
+        const $ = id => document.getElementById(id);
+        const FIELDS = {
+            diabetes: { pregnancies: 'pregnancies', glucose: 'glucose', blood_pressure: 'blood_pressure',
+                        skin_thickness: 'skin_thickness', insulin: 'insulin', bmi: 'bmi',
+                        diabetes_pedigree: 'diabetes_pedigree', age: 'd_age' },
+            heart: { age: 'h_age', sex: 'sex', cp: 'cp', trestbps: 'trestbps', chol: 'chol', fbs: 'fbs',
+                     restecg: 'restecg', thalach: 'thalach', exang: 'exang', oldpeak: 'oldpeak',
+                     slope: 'slope', ca: 'ca', thal: 'thal' }
+        };
+
+        function selectDiagnosis(type) {
+            $('diagnosisType').value = type;
+            ['diabetes', 'heart'].forEach(t => {
+                $('tab-' + t).setAttribute('aria-selected', t === type);
+                $(t + 'Form').hidden = t !== type;
+            });
+            showReport('empty');
         }
 
-        function renderExplanation(exp) {
-            const box = document.getElementById("explain");
-            if (!exp) { box.innerHTML = ""; return; }
-            const items = exp.contributions.slice(0, 6);
-            const maxAbs = Math.max(1, ...items.map(c => Math.abs(c.contribution)));
-            let html = `<h3>Why this score?</h3>
-                <div class="sub">How each value moved the risk score compared with an average patient (${exp.baseline_score}%). Computed with Integrated Gradients; contributions add up to the difference.</div>`;
-            items.forEach(c => {
-                const up = c.contribution >= 0;
-                const width = Math.abs(c.contribution) / maxAbs * 50;
-                const value = c.value === null ? 'not given' : c.value;
-                html += `<div class="contrib">
-                    <div class="name">${c.feature} <span>(${value})</span></div>
-                    <div class="track"><div class="mid"></div><div class="fill ${up ? 'up' : 'down'}" style="width:${width}%"></div></div>
-                    <div class="val ${up ? 'up' : 'down'}">${up ? '+' : ''}${c.contribution}</div>
-                </div>`;
-            });
-            box.innerHTML = html;
+        function showReport(state) {
+            $('reportEmpty').hidden = state !== 'empty';
+            $('reportBody').hidden = state !== 'body';
+            $('reportError').hidden = state !== 'error';
         }
 
         function predict() {
-            const diagnosisType = document.getElementById("diagnosisType").value;
+            const type = $('diagnosisType').value;
             const data = new FormData();
-            data.append("diagnosis_type", diagnosisType);
+            data.append('diagnosis_type', type);
+            Object.entries(FIELDS[type]).forEach(([name, id]) => data.append(name, $(id).value));
 
-            if (diagnosisType === "diabetes") {
-                data.append("pregnancies", document.getElementById("pregnancies").value);
-                data.append("glucose", document.getElementById("glucose").value);
-                data.append("blood_pressure", document.getElementById("blood_pressure").value);
-                data.append("skin_thickness", document.getElementById("skin_thickness").value);
-                data.append("insulin", document.getElementById("insulin").value);
-                data.append("bmi", document.getElementById("bmi").value);
-                data.append("diabetes_pedigree", document.getElementById("diabetes_pedigree").value);
-                data.append("age", document.getElementById("d_age").value);
-            } else if (diagnosisType === "heart") {
-                data.append("age", document.getElementById("h_age").value);
-                data.append("sex", document.getElementById("sex").value);
-                data.append("cp", document.getElementById("cp").value);
-                data.append("trestbps", document.getElementById("trestbps").value);
-                data.append("chol", document.getElementById("chol").value);
-                data.append("fbs", document.getElementById("fbs").value);
-                data.append("restecg", document.getElementById("restecg").value);
-                data.append("thalach", document.getElementById("thalach").value);
-                data.append("exang", document.getElementById("exang").value);
-                data.append("oldpeak", document.getElementById("oldpeak").value);
-                data.append("slope", document.getElementById("slope").value);
-                data.append("ca", document.getElementById("ca").value);
-                data.append("thal", document.getElementById("thal").value);
-            }
-
-            fetch("/predict_result", { method: "POST", body: data })
+            fetch('/predict_result', { method: 'POST', body: data })
                 .then(r => r.json())
                 .then(res => {
-                    const result = document.getElementById("result");
-                    const riskLabel = document.getElementById("riskLabel");
-                    const confidenceLabel = document.getElementById("confidenceLabel");
-                    const probLabel = document.getElementById("probLabel");
-
                     if (res.error) {
-                        riskLabel.textContent = res.error;
-                        riskLabel.className = "risk";
-                        confidenceLabel.textContent = "";
-                        probLabel.textContent = "";
-                        document.getElementById("explain").innerHTML = "";
-                        document.getElementById("modelInfo").textContent = "";
-                        result.style.display = "block";
+                        $('reportError').textContent = res.error;
+                        showReport('error');
                         return;
                     }
-                    riskLabel.textContent = res.risk;
-                    riskLabel.className = "risk " + (res.risk === "High Risk" ? "high" : "low");
-                    confidenceLabel.textContent = res.disease + " risk score: " + res.probability + "%";
-                    probLabel.textContent = "High risk from " + res.threshold + "% (threshold chosen on validation data to balance sensitivity and specificity)";
-                    renderExplanation(res.explanation);
-                    const m = res.model_metrics || {}, info = res.model_info || {};
-                    const parts = [];
-                    if (info.hospitals) parts.push(`Federated model trained across ${info.hospitals} hospitals (${(info.strategy || 'fedavg') === 'fedprox' ? 'FedProx' : 'FedAvg'})`);
-                    if (info.target_epsilon) parts.push(`differential privacy ε ≤ ${info.target_epsilon}`);
-                    if (m.auc !== undefined) parts.push(`test AUC ${m.auc.toFixed(2)}, recall ${(m.recall * 100).toFixed(0)}%`);
-                    document.getElementById("modelInfo").textContent = parts.join(' · ');
-                    result.style.display = "block";
+                    renderReport(res);
+                    showReport('body');
+                })
+                .catch(() => {
+                    $('reportError').textContent = 'Could not reach the server. Check that the app is running.';
+                    showReport('error');
                 });
         }
+
+        function renderReport(res) {
+            const high = res.risk === 'High Risk';
+            $('reportKicker').textContent = res.disease + ' risk';
+            $('riskLabel').textContent = high ? 'High risk' : 'Low risk';
+            $('riskLabel').className = 'verdict ' + (high ? 'high' : 'low');
+            $('result').className = 'report sheet ' + (high ? 'is-high' : 'is-low');
+            $('reportIcon').className = 'icon-chip' + (high ? ' red' : '');
+            $('confidenceLabel').innerHTML = `Risk score <strong>${res.probability}%</strong>, flagged as high risk from ${res.threshold}%`;
+
+            const clamp = v => Math.min(100, Math.max(0, v));
+            $('scaleZone').style.left = clamp(res.threshold) + '%';
+            $('scaleThreshold').style.left = clamp(res.threshold) + '%';
+            $('scaleThresholdLabel').textContent = 'Threshold ' + res.threshold + '%';
+            $('scaleMarker').style.left = clamp(res.probability) + '%';
+            $('scaleMarker').style.borderColor = high ? 'var(--red)' : 'var(--green)';
+            $('scaleMarkerLabel').textContent = res.probability + '%';
+            $('probLabel').textContent = 'The threshold was chosen on validation patients to balance catching sick patients against false alarms.';
+
+            renderExplanation(res.explanation);
+
+            const m = res.model_metrics || {}, info = res.model_info || {};
+            const parts = [];
+            if (info.hospitals) parts.push(`Model trained across ${info.hospitals} hospitals with ${(info.strategy || 'fedavg') === 'fedprox' ? 'FedProx' : 'FedAvg'}`);
+            if (info.target_epsilon) parts.push(`differential privacy ε ≤ ${info.target_epsilon}`);
+            if (m.auc !== undefined) parts.push(`test AUC ${m.auc.toFixed(2)}, recall ${(m.recall * 100).toFixed(0)}%`);
+            $('modelInfo').textContent = parts.length ? parts.join('; ') + '.' : '';
+        }
+
+        function renderExplanation(exp) {
+            const box = $('explain');
+            if (!exp) { box.innerHTML = ''; return; }
+            const items = exp.contributions.slice(0, 6);
+            const maxAbs = Math.max(1, ...items.map(c => Math.abs(c.contribution)));
+            box.innerHTML = `<h2>What moved the score</h2>
+                <p class="section-note">Compared with an average patient (${exp.baseline_score}%), in percentage points. Computed with Integrated Gradients, so the values add up to the difference.</p>` +
+                items.map(c => {
+                    const none = Math.abs(c.contribution) < 0.05;
+                    const up = c.contribution > 0;
+                    const dir = none ? 'none' : up ? 'up' : 'down';
+                    const width = Math.abs(c.contribution) / maxAbs * 50;
+                    const value = c.value === null ? 'not given' : c.value;
+                    const shown = none ? '0.0' : (up ? '+' : '−') + Math.abs(c.contribution).toFixed(1);
+                    return `<div class="contrib">
+                        <div class="name">${c.feature} <span>${value}</span></div>
+                        <div class="track"><div class="fill ${dir}" style="width:${none ? 0 : width}%"></div></div>
+                        <div class="val ${dir}">${shown}</div>
+                    </div>`;
+                }).join('');
+        }
     </script>
-</body>
-</html>
+{% endblock %}

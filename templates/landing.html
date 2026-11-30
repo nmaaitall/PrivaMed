@@ -1,115 +1,187 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PrivaMed - Federated Learning for Hospitals</title>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; }
-        nav { background: #1e293b; padding: 20px 60px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; }
-        nav h1 { color: #38bdf8; font-size: 22px; }
-        nav div { display: flex; gap: 10px; }
-        nav a { color: #0f172a; background: #38bdf8; padding: 10px 24px; border-radius: 8px; font-weight: bold; font-size: 14px; text-decoration: none; }
-        nav a.secondary { background: #334155; color: #e2e8f0; }
-        .hero { text-align: center; padding: 100px 20px 80px; }
-        .hero h2 { font-size: 48px; font-weight: bold; line-height: 1.2; margin-bottom: 20px; }
-        .hero h2 span { color: #38bdf8; }
-        .hero p { font-size: 18px; color: #94a3b8; max-width: 600px; margin: 0 auto 40px; line-height: 1.7; }
-        .hero a { background: #38bdf8; color: #0f172a; padding: 16px 40px; border-radius: 10px; font-size: 16px; font-weight: bold; text-decoration: none; }
-        .problem { background: #1e293b; padding: 80px 60px; text-align: center; }
-        .problem h2 { font-size: 32px; margin-bottom: 16px; }
-        .problem p { color: #94a3b8; font-size: 16px; max-width: 650px; margin: 0 auto; line-height: 1.7; }
-        .steps { padding: 80px 60px; max-width: 1000px; margin: 0 auto; }
-        .steps h2 { font-size: 32px; text-align: center; margin-bottom: 50px; }
-        .steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
-        .step { background: #1e293b; border-radius: 12px; padding: 30px; border: 1px solid #334155; text-align: center; }
-        .step .number { font-size: 36px; font-weight: bold; color: #38bdf8; margin-bottom: 16px; }
-        .step h3 { font-size: 18px; margin-bottom: 10px; }
-        .step p { color: #94a3b8; font-size: 14px; line-height: 1.6; }
-        .benefits { background: #1e293b; padding: 80px 60px; }
-        .benefits h2 { font-size: 32px; text-align: center; margin-bottom: 50px; }
-        .benefits-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; max-width: 900px; margin: 0 auto; }
-        .benefit { background: #0f172a; border-radius: 12px; padding: 24px; border: 1px solid #334155; }
-        .benefit h3 { color: #38bdf8; font-size: 16px; margin-bottom: 8px; }
-        .benefit p { color: #94a3b8; font-size: 14px; line-height: 1.6; }
-        .cta { text-align: center; padding: 80px 20px; }
-        .cta h2 { font-size: 36px; margin-bottom: 16px; }
-        .cta p { color: #94a3b8; font-size: 16px; margin-bottom: 40px; }
-        .cta a { background: #38bdf8; color: #0f172a; padding: 16px 40px; border-radius: 10px; font-size: 16px; font-weight: bold; text-decoration: none; }
-        footer { background: #1e293b; padding: 30px 60px; text-align: center; color: #475569; font-size: 13px; border-top: 1px solid #334155; line-height: 2; }
-        footer a { color: #38bdf8; text-decoration: none; }
-        footer a:hover { color: #7dd3fc; }
-    </style>
-</head>
-<body>
-    <nav>
-        <h1>PrivaMed</h1>
+{% extends "base.html" %}
+
+{% block title %}PrivaMed · Federated learning for hospitals{% endblock %}
+
+{% block head %}
+<style>
+    .hero.band .band-inner { padding: 64px 28px 72px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: center; }
+    .hero h1 { font-size: 46px; line-height: 1.08; font-weight: 600; letter-spacing: -0.03em; max-width: 13em; }
+    .hero p { font-size: 17px; margin-top: 18px; max-width: 34em; }
+    .hero .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+    .hero .btn { padding: 12px 20px; font-size: 15px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+    .chips span { font-size: 13px; color: rgba(255,255,255,.85); border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); border-radius: 999px; padding: 4px 12px; }
+
+    /* network diagram: updates travel from hospitals to the server once on load */
+    .diagram { width: 100%; max-width: 470px; display: block; margin: 0 auto; }
+    .diagram .link { stroke: rgba(255,255,255,.35); stroke-width: 1.5; stroke-dasharray: 4 5; }
+    .diagram .hospital rect { fill: rgba(255,255,255,.1); stroke: rgba(255,255,255,.85); stroke-width: 1.4; }
+    .diagram .hospital text { font-size: 12px; fill: rgba(255,255,255,.8); }
+    .diagram .records { fill: rgba(255,255,255,.55) !important; stroke: none !important; }
+    .diagram .server circle:first-child { fill: #fff; }
+    .diagram .server circle + circle { stroke: #fff; }
+    .diagram .server text { font-size: 12px; fill: #fff; font-weight: 600; }
+    .diagram .packet { fill: var(--teal-light); opacity: 0; animation: travel 2.4s cubic-bezier(.45,.05,.35,1) 0.4s 1 forwards; }
+    .diagram .packet:nth-of-type(2) { animation-delay: 0.55s; }
+    .diagram .packet:nth-of-type(3) { animation-delay: 0.7s; }
+    .diagram .packet:nth-of-type(4) { animation-delay: 0.85s; }
+    .diagram .packet:nth-of-type(5) { animation-delay: 1s; }
+    @keyframes travel { 0% { offset-distance: 0%; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
+    .diagram-caption { font-size: 13px; color: rgba(255,255,255,.65); text-align: center; margin-top: 10px; }
+
+    .section { max-width: 1180px; margin: 0 auto; padding: 64px 28px 8px; }
+    .section h2 { font-size: 26px; font-weight: 600; letter-spacing: -0.015em; }
+    .section .lead { color: var(--muted); margin-top: 6px; max-width: 46em; }
+
+    .steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 28px; counter-reset: step; }
+    .steps li { padding: 22px; position: relative; }
+    .steps .top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .steps .n { font-size: 13px; color: var(--faint); font-weight: 600; }
+    .steps h3 { font-size: 16px; font-weight: 600; margin-bottom: 6px; }
+    .steps p { font-size: 14px; color: var(--muted); }
+
+    .findings { margin-top: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .finding { padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+    .finding .numbers { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; white-space: nowrap; }
+    .finding .numbers .from { color: var(--faint); }
+    .finding .numbers .arrow { color: var(--rule-strong); font-weight: 400; margin: 0 6px; }
+    .finding .numbers .to { color: var(--teal); }
+    .finding .numbers .to.bad { color: var(--red); }
+    .finding .numbers small { display: block; font-size: 12px; font-weight: 400; color: var(--faint); letter-spacing: 0; margin-top: 2px; }
+    .finding h3 { font-size: 16px; font-weight: 600; }
+    .finding p { color: var(--muted); font-size: 14px; }
+
+    .stack { color: var(--muted); font-size: 14px; margin-top: 20px; max-width: 46em; }
+    .closing { max-width: 1180px; margin: 56px auto 72px; padding: 0 28px; }
+    .closing-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 32px 36px; }
+    .closing p { font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+    .closing .band-inner { padding: 0; }
+
+    @media (max-width: 900px) {
+        .hero.band .band-inner { grid-template-columns: 1fr; padding-top: 44px; }
+        .hero h1 { font-size: 36px; }
+        .steps { grid-template-columns: 1fr 1fr; }
+        .findings { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 520px) {
+        .steps { grid-template-columns: 1fr; }
+        .hero h1 { font-size: 30px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        .diagram .packet { display: none; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="hero band">
+    <div class="band-inner">
         <div>
-            <a href="/predict" class="secondary">Predict Risk</a>
-            <a href="/dashboard">Try Demo</a>
+            <h1>Hospitals train one model. Patient records stay where they are.</h1>
+            <p>PrivaMed is a federated learning system for medical risk prediction. Each hospital trains on its own patients and shares only model updates, with differential privacy and defences against hospitals that send bad updates.</p>
+            <div class="actions">
+                <a class="btn light" href="/dashboard"><svg class="icon" style="fill:currentColor;stroke:none"><use href="#i-play"/></svg>Run federated training</a>
+                <a class="btn ghost" href="/predict">Check a patient's risk</a>
+            </div>
+            <div class="chips"><span>Flower</span><span>Differential privacy</span><span>Robust aggregation</span><span>Privacy audit</span></div>
         </div>
-    </nav>
-    <div class="hero">
-        <h2>Train AI Together.<br><span>Share Nothing.</span></h2>
-        <p>PrivaMed lets hospitals collaborate to build powerful medical AI models without ever sharing patient data. With differential privacy, every patient gets a mathematical privacy guarantee.</p>
-        <a href="/dashboard">See It In Action</a>
+        <figure>
+            <svg class="diagram" viewBox="0 -14 420 372" role="img" aria-label="Five hospitals send model updates to a central server; patient records stay inside each hospital">
+                    <defs>
+                        <path id="p0" d="M210 52 L210 150"/>
+                        <path id="p1" d="M358 128 L232 162"/>
+                        <path id="p2" d="M318 288 L228 186"/>
+                        <path id="p3" d="M102 288 L192 186"/>
+                        <path id="p4" d="M62 128 L188 162"/>
+                    </defs>
+                    <g class="links">
+                        <use href="#p0" class="link"/><use href="#p1" class="link"/><use href="#p2" class="link"/>
+                        <use href="#p3" class="link"/><use href="#p4" class="link"/>
+                    </g>
+                    <g class="hospital" transform="translate(178 8)"><rect width="64" height="44" rx="5"/><rect class="records" x="8" y="9" width="48" height="5" rx="1"/><rect class="records" x="8" y="18" width="48" height="5" rx="1"/><rect class="records" x="8" y="27" width="32" height="5" rx="1"/><text x="32" y="-6" text-anchor="middle">Hospital A</text></g>
+                    <g class="hospital" transform="translate(340 106)"><rect width="64" height="44" rx="5"/><rect class="records" x="8" y="9" width="48" height="5" rx="1"/><rect class="records" x="8" y="18" width="48" height="5" rx="1"/><rect class="records" x="8" y="27" width="32" height="5" rx="1"/><text x="32" y="58" text-anchor="middle">Hospital B</text></g>
+                    <g class="hospital" transform="translate(290 280)"><rect width="64" height="44" rx="5"/><rect class="records" x="8" y="9" width="48" height="5" rx="1"/><rect class="records" x="8" y="18" width="48" height="5" rx="1"/><rect class="records" x="8" y="27" width="32" height="5" rx="1"/><text x="32" y="58" text-anchor="middle">Hospital C</text></g>
+                    <g class="hospital" transform="translate(66 280)"><rect width="64" height="44" rx="5"/><rect class="records" x="8" y="9" width="48" height="5" rx="1"/><rect class="records" x="8" y="18" width="48" height="5" rx="1"/><rect class="records" x="8" y="27" width="32" height="5" rx="1"/><text x="32" y="58" text-anchor="middle">Hospital D</text></g>
+                    <g class="hospital" transform="translate(16 106)"><rect width="64" height="44" rx="5"/><rect class="records" x="8" y="9" width="48" height="5" rx="1"/><rect class="records" x="8" y="18" width="48" height="5" rx="1"/><rect class="records" x="8" y="27" width="32" height="5" rx="1"/><text x="32" y="58" text-anchor="middle">Hospital E</text></g>
+                    <g class="server"><circle cx="210" cy="170" r="22"/><circle cx="210" cy="170" r="30" fill="none" stroke="#0e6b67" stroke-width="1" opacity="0.35"/><text x="210" y="222" text-anchor="middle">Server</text></g>
+                    <circle class="packet" r="4.5" style="offset-path: path('M210 52 L210 150')"/>
+                    <circle class="packet" r="4.5" style="offset-path: path('M358 128 L232 162')"/>
+                    <circle class="packet" r="4.5" style="offset-path: path('M318 288 L228 186')"/>
+                    <circle class="packet" r="4.5" style="offset-path: path('M102 288 L192 186')"/>
+                    <circle class="packet" r="4.5" style="offset-path: path('M62 128 L188 162')"/>
+                </svg>
+            <figcaption class="diagram-caption">Model updates travel to the server. Patient records never leave the hospital.</figcaption>
+        </figure>
     </div>
-    <div class="problem">
-        <h2>The Problem with Medical AI Today</h2>
-        <p>Building accurate AI models requires large datasets. But hospitals can't share patient data due to privacy laws like HIPAA and GDPR. This means each hospital trains on limited data — and gets limited results.</p>
-    </div>
-    <div class="steps">
-        <h2>How PrivaMed Works</h2>
-        <div class="steps-grid">
-            <div class="step">
-                <div class="number">1</div>
-                <h3>Each Hospital Trains Locally</h3>
-                <p>Your data never leaves your servers. The AI model trains directly on your local dataset.</p>
+</section>
+
+<section class="section">
+    <h2>How a training round works</h2>
+    <p class="lead">Every run repeats this round five times. The server never sees a patient record, only model weights.</p>
+    <ol class="steps">
+            <li class="sheet">
+                <div class="top"><span class="icon-chip"><svg class="icon"><use href="#i-network"/></svg></span><span class="n">Step 1</span></div>
+                <h3>The server sends the model</h3>
+                <p>Every hospital receives the current shared model.</p>
+            </li>
+            <li class="sheet">
+                <div class="top"><span class="icon-chip"><svg class="icon"><use href="#i-hospital"/></svg></span><span class="n">Step 2</span></div>
+                <h3>Hospitals train locally</h3>
+                <p>Each hospital trains on its own patients. With differential privacy on, every patient's influence is clipped and noise is added.</p>
+            </li>
+            <li class="sheet">
+                <div class="top"><span class="icon-chip"><svg class="icon"><use href="#i-data"/></svg></span><span class="n">Step 3</span></div>
+                <h3>Updates are combined</h3>
+                <p>The server averages the updates, or uses the median, a trimmed mean or Krum to ignore a bad hospital.</p>
+            </li>
+            <li class="sheet">
+                <div class="top"><span class="icon-chip"><svg class="icon"><use href="#i-shield"/></svg></span><span class="n">Step 4</span></div>
+                <h3>The model is checked</h3>
+                <p>The server scores the new model on validation patients, keeps the best round and audits it for privacy leaks.</p>
+            </li>
+    </ol>
+</section>
+
+<section class="section">
+    <h2>What the experiments found</h2>
+    <p class="lead">Five simulated hospitals, five rounds, averaged over three runs, on held-out test patients. Full tables are in the project README.</p>
+    <div class="findings">
+            <div class="finding sheet">
+                <div class="numbers"><span class="from">0.68</span><span class="arrow" aria-label="to">→</span><span class="to">0.82</span><small>test AUC, diabetes</small></div>
+                <div>
+                    <h3>Training together beats training alone</h3>
+                    <p>When hospitals see very different patients, a model trained by one hospital reaches AUC 0.68. The federated model reaches 0.82, close to pooling all the data in one place, without moving a single record.</p>
+                </div>
             </div>
-            <div class="step">
-                <div class="number">2</div>
-                <h3>Only Private Weights Are Shared</h3>
-                <p>Instead of data, only the model's learned parameters are sent. With differential privacy on, each patient's influence is clipped and noise is added first.</p>
+            <div class="finding sheet">
+                <div class="numbers"><span class="from">0.89</span><span class="arrow" aria-label="to">→</span><span class="to bad">0.26</span><small>test AUC, heart, one poisoning hospital</small></div>
+                <div>
+                    <h3>One bad hospital can break plain averaging</h3>
+                    <p>A single hospital sending reversed updates turns the shared model upside down. With median aggregation the model holds at 0.86.</p>
+                </div>
             </div>
-            <div class="step">
-                <div class="number">3</div>
-                <h3>Everyone Gets a Better Model</h3>
-                <p>The server combines all weights using FedAvg. Every hospital receives a stronger global model.</p>
+            <div class="finding sheet">
+                <div class="numbers"><span class="from">0.65</span><span class="arrow" aria-label="to">→</span><span class="to">0.55</span><small>membership attack score, heart</small></div>
+                <div>
+                    <h3>Keeping data local is not enough on its own</h3>
+                    <p>From a small hospital's update, the server can partly tell who was a patient there. Differential privacy at ε = 8 brings the attack close to guessing (0.50) while test AUC only drops from 0.84 to 0.80.</p>
+                </div>
+            </div>
+            <div class="finding sheet">
+                <div class="numbers"><span class="from">19%</span><span class="arrow" aria-label="to">→</span><span class="to">80%</span><small>recall, very different hospitals</small></div>
+                <div>
+                    <h3>Accuracy hid the patients the model missed</h3>
+                    <p>With very different hospitals, accuracy stayed flat while the model caught only 19% of sick patients. The model was ranking patients well; the fixed 0.5 threshold was wrong. Choosing it on validation data brings recall back to about 80%.</p>
+                </div>
             </div>
         </div>
+    <p class="stack">Built with Flower, TensorFlow, Google's dp-accounting and Flask. Datasets: Pima Indians Diabetes and UCI Heart Disease. A research and portfolio project, not a medical device.</p>
+</section>
+
+<section class="closing">
+    <div class="closing-inner band" style="border-radius: var(--radius); box-shadow: var(--shadow-lift);">
+        <p>Try it with your own settings: hospitals, privacy budget and attackers.</p>
+        <a class="btn light" href="/dashboard"><svg class="icon" style="fill:currentColor;stroke:none"><use href="#i-play"/></svg>Run federated training</a>
     </div>
-    <div class="benefits">
-        <h2>Why Hospitals Choose PrivaMed</h2>
-        <div class="benefits-grid">
-            <div class="benefit">
-                <h3>Patient Privacy Protected</h3>
-                <p>Raw patient data never leaves the hospital, and differential privacy (DP-SGD) bounds what the shared model can reveal about any single patient.</p>
-            </div>
-            <div class="benefit">
-                <h3>Better AI with More Data</h3>
-                <p>Collaborate with other hospitals to train on larger, more diverse datasets without sharing them.</p>
-            </div>
-            <div class="benefit">
-                <h3>Measurable Privacy</h3>
-                <p>Choose a privacy budget (ε) and see its effect on accuracy, AUC and recall, so the privacy trade-off is never hidden.</p>
-            </div>
-            <div class="benefit">
-                <h3>Works with Your Data</h3>
-                <p>Upload any CSV medical dataset and start training immediately. No complex setup required.</p>
-            </div>
-        </div>
-    </div>
-    <div class="cta">
-        <h2>Ready to See It Work?</h2>
-        <p>Upload your dataset and watch federated learning in action.</p>
-        <a href="/dashboard">Try the Demo</a>
-    </div>
-    <footer>
-        PrivaMed — Federated Learning System — Train Together, Share Nothing<br>
-        © 2026 Nour Maaita. All rights reserved.<br>
-        <a href="https://github.com/nmaaitall">GitHub</a> &nbsp;|&nbsp;
-        <a href="https://www.linkedin.com/in/nour-maaita-197733243/">LinkedIn</a>
-    </footer>
-</body>
-</html>
+</section>
+{% endblock %}

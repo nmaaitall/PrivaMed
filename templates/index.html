@@ -1,438 +1,575 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PrivaMed - Dashboard</title>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <style>
-        * { margin: 0; padding: 0; box-sizing: border-box; }
-        body { font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #e2e8f0; }
-        header { background: #1e293b; padding: 20px 40px; border-bottom: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; }
-        header h1 { color: #38bdf8; font-size: 24px; }
-        header div { display: flex; gap: 16px; }
-        header a { color: #94a3b8; font-size: 14px; text-decoration: none; }
-        header a:hover { color: #38bdf8; }
-        .container { max-width: 1100px; margin: 40px auto; padding: 0 20px; }
-        .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 20px; margin-bottom: 30px; }
-        .card { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; }
-        .card h3 { color: #94a3b8; font-size: 13px; margin-bottom: 8px; }
-        .card .value { font-size: 28px; font-weight: bold; color: #38bdf8; }
-        .card .hint { color: #64748b; font-size: 12px; margin-top: 6px; }
-        .setup { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start; }
-        .setup h3 { color: #94a3b8; font-size: 13px; margin-bottom: 10px; }
-        .setup select { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 12px; color: #e2e8f0; font-size: 14px; }
-        .setup select:focus { outline: none; border-color: #38bdf8; }
-        .setup .help { color: #64748b; font-size: 12px; margin-top: 8px; line-height: 1.5; }
-        .setup input[type=file] { display: none; }
-        .upload-label { display: inline-block; padding: 10px 20px; background: #334155; border-radius: 8px; cursor: pointer; font-size: 14px; color: #e2e8f0; }
-        .upload-label:hover { background: #475569; }
-        .file-name { margin-top: 10px; font-size: 13px; color: #38bdf8; }
-        .hospitals { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; margin-bottom: 30px; }
-        .hospital { background: #1e293b; border-radius: 12px; padding: 16px; border: 1px solid #334155; }
-        .hospital h3 { font-size: 14px; margin-bottom: 6px; }
-        .hospital .meta { color: #94a3b8; font-size: 12px; margin-bottom: 8px; }
-        .bar { height: 6px; background: #334155; border-radius: 3px; overflow: hidden; margin-bottom: 4px; }
-        .bar div { height: 100%; background: #f87171; }
-        .bar-label { color: #64748b; font-size: 11px; margin-bottom: 10px; }
-        .dp { color: #a78bfa; font-size: 11px; margin-bottom: 10px; }
-        .leak { font-size: 11px; margin-bottom: 10px; }
-        .leak.high { color: #f87171; } .leak.mid { color: #fbbf24; } .leak.low { color: #34d399; }
-        .audit { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; }
-        .audit h2 { font-size: 16px; color: #94a3b8; margin-bottom: 6px; }
-        .audit .sub { color: #64748b; font-size: 12px; margin-bottom: 18px; line-height: 1.5; }
-        .audit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-        .audit-item { background: #0f172a; border-radius: 10px; padding: 16px; }
-        .audit-item h3 { color: #94a3b8; font-size: 12px; margin-bottom: 6px; }
-        .audit-item .value { font-size: 24px; font-weight: bold; }
-        .audit-item .hint { color: #64748b; font-size: 11px; margin-top: 4px; }
-        .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
-        .badge.idle { background: #334155; color: #94a3b8; }
-        .badge.training { background: #0c4a6e; color: #38bdf8; }
-        .badge.done { background: #064e3b; color: #34d399; }
-        .badge.bad { background: #450a0a; color: #f87171; margin-left: 4px; }
-        .hospital.malicious { border-color: #f87171; }
-        .empty { color: #475569; font-size: 14px; grid-column: 1 / -1; }
-        .btn { background: #38bdf8; color: #0f172a; border: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; }
-        .btn:hover { background: #7dd3fc; }
-        .btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
-        .rounds { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; }
-        .rounds h2 { margin-bottom: 16px; font-size: 16px; color: #94a3b8; }
-        .round-row { display: grid; grid-template-columns: repeat(6, 1fr); padding: 12px 0; border-bottom: 1px solid #334155; font-size: 14px; }
-        .round-row:last-child { border-bottom: none; }
-        .round-row.head { color: #64748b; font-size: 12px; }
-        .status-bar { background: #1e293b; border-radius: 12px; padding: 20px 24px; border: 1px solid #334155; margin-bottom: 30px; display: flex; align-items: center; justify-content: space-between; }
-        .status-bar.error { border-color: #f87171; }
-        .dot { width: 10px; height: 10px; border-radius: 50%; background: #334155; display: inline-block; }
-        .dot.active { background: #38bdf8; animation: pulse 1s infinite; }
-        .dot.error { background: #f87171; }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
-        .charts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 30px; }
-        .chart-box { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; }
-        .chart-box h3 { color: #94a3b8; font-size: 14px; margin-bottom: 16px; }
-        .section-title { color: #94a3b8; font-size: 14px; margin-bottom: 12px; }
-        @media (max-width: 900px) {
-            .cards, .hospitals { grid-template-columns: repeat(2, 1fr); }
-            .setup, .charts { grid-template-columns: 1fr; }
-        }
-    </style>
-</head>
-<body>
-    <header>
-        <h1>PrivaMed</h1>
-        <div>
-            <a href="/predict">Predict Risk</a>
-            <a href="/">Back to Home</a>
-        </div>
-    </header>
-    <div class="container">
-        <div class="cards">
-            <div class="card">
-                <h3>HOSPITALS</h3>
-                <div class="value" id="hospitalsCount">—</div>
-            </div>
-            <div class="card">
-                <h3>PRIVACY (ε)</h3>
-                <div class="value" id="privacyValue">—</div>
-                <div class="hint" id="privacyHint">Lower ε = stronger patient privacy</div>
-            </div>
-            <div class="card">
-                <h3>ACCURACY</h3>
-                <div class="value" id="accuracyValue">—</div>
-            </div>
-            <div class="card">
-                <h3>AUC</h3>
-                <div class="value" id="aucValue">—</div>
-            </div>
-            <div class="card">
-                <h3>RECALL</h3>
-                <div class="value" id="recallValue">—</div>
-                <div class="hint">Share of sick patients the model catches</div>
-            </div>
-        </div>
+{% extends "base.html" %}
 
-        <div class="setup">
-            <div>
-                <h3>DATASET</h3>
-                <select id="datasetSelect" onchange="showFileName()">
-                    <option value="diabetes" selected>Diabetes (768 patients)</option>
-                    <option value="heart">Heart disease (302 patients)</option>
-                </select>
-                <div style="margin-top:10px;">
-                    <label class="upload-label" for="csvFile">Or upload a CSV</label>
-                    <input type="file" id="csvFile" accept=".csv" onchange="showFileName()">
-                </div>
-                <div class="file-name" id="fileName">Using: diabetes.csv</div>
-            </div>
-            <div>
-                <h3>NUMBER OF HOSPITALS</h3>
-                <select id="hospitalsSelect">
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="5" selected>5</option>
-                    <option value="8">8</option>
-                    <option value="10">10</option>
-                </select>
-            </div>
-            <div>
-                <h3>PATIENT DISTRIBUTION</h3>
-                <select id="alphaSelect">
-                    <option value="0">Similar hospitals (IID)</option>
-                    <option value="1.0" selected>Different hospitals (non-IID, α = 1.0)</option>
-                    <option value="0.3">Very different hospitals (non-IID, α = 0.3)</option>
-                </select>
-                <div class="help">Real hospitals see different patients. Lower α means each hospital's mix of sick and healthy patients differs more.</div>
-            </div>
-            <div>
-                <h3>STRATEGY</h3>
-                <select id="strategySelect">
-                    <option value="fedavg" selected>FedAvg</option>
-                    <option value="fedprox">FedProx (μ = 0.1)</option>
-                </select>
-                <div class="help">FedProx keeps each hospital's local training close to the global model, which helps when hospitals see very different patients.</div>
-            </div>
-            <div>
-                <h3>MALICIOUS HOSPITALS</h3>
-                <select id="threatSelect">
-                    <option value="none" selected>None (all hospitals honest)</option>
-                    <option value="1:label_flip">1 hospital flips diagnoses</option>
-                    <option value="1:sign_flip">1 hospital poisons its updates</option>
-                    <option value="2:sign_flip">2 hospitals poison their updates</option>
-                </select>
-                <div class="help">Simulate an attack: a hospital trains on flipped labels, or sends reversed, amplified updates to sabotage the shared model.</div>
-            </div>
-            <div>
-                <h3>SERVER AGGREGATION</h3>
-                <select id="aggregationSelect">
-                    <option value="mean" selected>Weighted mean (FedAvg)</option>
-                    <option value="median">Coordinate-wise median</option>
-                    <option value="trimmed">Trimmed mean (20%)</option>
-                    <option value="krum">Krum</option>
-                </select>
-                <div class="help">Robust rules ignore outlying updates, so one bad hospital cannot drag the shared model.</div>
-            </div>
-            <div>
-                <h3>PATIENT PRIVACY</h3>
-                <select id="epsilonSelect">
-                    <option value="0" selected>Off (no differential privacy)</option>
-                    <option value="8">Standard (ε = 8)</option>
-                    <option value="3">Strong (ε = 3)</option>
-                    <option value="1">Very strong (ε = 1)</option>
-                </select>
-                <div class="help">Differential privacy: each hospital clips every patient's influence and adds calibrated noise during training, so the shared model reveals provably little about any single patient.</div>
-            </div>
-        </div>
+{% block title %}Federated training · PrivaMed{% endblock %}
 
-        <div class="status-bar" id="statusBar">
-            <div style="display:flex; align-items:center;">
-                <span class="dot" id="statusDot"></span>
-                <span id="statusText" style="margin-left:10px;">Ready to train</span>
-            </div>
-            <button class="btn" id="trainBtn" onclick="startTraining()">Start Federated Training</button>
-        </div>
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js" integrity="sha384-dug+JxfBvklEQdJ4AYuBBAIScUz0bVN73xpy273gcAwHjb3qI0fXmuYNaNfdyYJG" crossorigin="anonymous"></script>
+<style>
+    .layout { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 24px; align-items: start; }
+    .layout > * { min-width: 0; }
 
-        <div class="section-title">Hospitals (local data never leaves each hospital)</div>
-        <div class="hospitals" id="hospitalsGrid">
-            <p class="empty">Hospitals appear here when training starts.</p>
-        </div>
+    /* settings column */
+    .settings form { padding: 22px; display: flex; flex-direction: column; gap: 20px; }
+    .group { display: flex; flex-direction: column; gap: 14px; }
+    .group + .group { border-top: 1px solid var(--rule); padding-top: 20px; }
+    .group-title { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+    .group-title .icon-chip { width: 30px; height: 30px; border-radius: 8px; }
+    .group-title .icon { width: 16px; height: 16px; }
+    .upload { font-size: 13px; }
+    .upload input { display: none; }
+    .upload label { color: var(--teal); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-weight: 500; }
+    .settings .btn { width: 100%; padding: 12px; font-size: 15px; }
+    .form-error { font-size: 13px; color: var(--red); background: var(--red-tint); border-radius: var(--radius-sm); padding: 9px 11px; display: none; }
 
-        <div class="audit" id="auditBox" style="display:none">
-            <h2>Privacy Audit: Membership Inference Attack</h2>
-            <div class="sub">After training, PrivaMed attacks its own models: can an attacker tell whether a patient was in the training data? Score 0.50 = the attacker is guessing, 1.00 = the attacker knows exactly who was there. The server sees each hospital's update, so it is the strongest attacker here.</div>
-            <div class="audit-grid">
-                <div class="audit-item"><h3>SHARED MODEL</h3><div class="value" id="auditGlobal">—</div><div class="hint">Attack on the final global model</div></div>
-                <div class="audit-item"><h3>HOSPITAL UPDATES (MEAN)</h3><div class="value" id="auditMean">—</div><div class="hint">Attack by the server on each hospital's update</div></div>
-                <div class="audit-item"><h3>MOST EXPOSED HOSPITAL</h3><div class="value" id="auditMax">—</div><div class="hint" id="auditMaxHint">Highest attack score</div></div>
-            </div>
-        </div>
+    /* status line */
+    .status { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 22px; margin-bottom: 18px; }
+    .status-left { display: flex; align-items: center; gap: 12px; font-weight: 500; }
+    .pulse { width: 10px; height: 10px; border-radius: 50%; background: var(--rule-strong); flex: none; box-shadow: 0 0 0 4px var(--paper); }
+    .pulse.run { background: var(--teal); box-shadow: 0 0 0 4px var(--teal-tint); animation: pulse 1.2s ease-in-out infinite; }
+    .pulse.ok { background: var(--green); box-shadow: 0 0 0 4px var(--green-tint); }
+    .pulse.bad { background: var(--red); box-shadow: 0 0 0 4px var(--red-tint); }
+    @keyframes pulse { 50% { opacity: 0.35; } }
+    .progress { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--faint); }
+    .progress span { width: 28px; height: 6px; border-radius: 3px; background: var(--rule); }
+    .progress span.done { background: linear-gradient(90deg, var(--teal), #13908a); }
+    .progress em { font-style: normal; margin-left: 6px; min-width: 30px; text-align: right; }
+    .status.error { border-color: #ecc5bd; }
+    .status.error .status-left { color: var(--red); }
 
-        <div class="charts">
-            <div class="chart-box">
-                <h3>Loss per Round</h3>
-                <canvas id="lossChart"></canvas>
-            </div>
-            <div class="chart-box">
-                <h3>Test Metrics per Round</h3>
-                <canvas id="metricsChart"></canvas>
-            </div>
-        </div>
+    /* summary figures */
+    .figures { display: grid; grid-template-columns: repeat(5, 1fr); margin-bottom: 26px; overflow: hidden; }
+    .figure { padding: 18px 20px; position: relative; }
+    .figure + .figure { border-left: 1px solid var(--rule); }
+    .figure .label { font-size: 13px; color: var(--muted); }
+    .figure .value { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; line-height: 1.2; }
+    .figure .sub { font-size: 12px; color: var(--faint); margin-top: 4px; }
+    .figure .delta { font-size: 12px; font-weight: 500; margin-top: 4px; }
+    .figure .delta.up { color: var(--green); }
+    .figure .delta.down { color: var(--red); }
+    .figure.accent { background: linear-gradient(180deg, var(--teal-tint), #fff 85%); }
+    .figure.accent .value { color: var(--teal); }
 
-        <div class="rounds">
-            <h2>Training Rounds</h2>
-            <p style="color:#64748b; font-size:12px; margin:-8px 0 12px;">Scores on the held-out test set, using the decision threshold picked on the server's validation set. The round with the best validation AUC is saved as a separate run: training here never replaces the deployed prediction models.</p>
-            <div id="roundsTable">
-                <p style="color:#475569; font-size:14px;">No training data yet.</p>
-            </div>
-        </div>
+    .block { margin-bottom: 26px; }
+    .block-head { margin-bottom: 12px; }
+
+    /* tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px; }
+    th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted); padding: 11px 18px; border-bottom: 1px solid var(--rule); background: #f8fafb; }
+    th:first-child { border-top-left-radius: var(--radius); }
+    th:last-child { border-top-right-radius: var(--radius); }
+    td { padding: 12px 18px; border-bottom: 1px solid var(--rule); vertical-align: middle; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: #fafcfc; }
+    th.num, td.num { text-align: right; }
+    .who { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+    .badge { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: var(--teal-tint); color: var(--teal); flex: none; }
+    tr.malicious .badge { background: var(--red-tint); color: var(--red); }
+    .share { display: flex; align-items: center; gap: 10px; }
+    .share-bar { width: 96px; height: 7px; background: var(--rule); border-radius: 4px; overflow: hidden; flex: none; }
+    .share-bar div { height: 100%; background: linear-gradient(90deg, #d97a68, var(--red)); border-radius: 4px; }
+    .empty { color: var(--faint); padding: 26px 18px; font-size: 14px; text-align: center; white-space: normal; }
+
+    /* audit */
+    .audit-figures { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .audit-figures .figure .value { font-size: 26px; }
+    .meter { margin-top: 10px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--green) 0%, #d9a441 50%, var(--red) 100%); position: relative; opacity: 0.85; }
+    .meter i { position: absolute; top: -4px; width: 3px; height: 14px; border-radius: 2px; background: var(--ink); transform: translateX(-1px); }
+    .scale-note { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: var(--muted); padding: 13px 20px; border-top: 1px solid var(--rule); background: #f8fafb; border-radius: 0 0 var(--radius) var(--radius); }
+    .scale-note .icon { width: 16px; height: 16px; color: var(--faint); margin-top: 1px; }
+
+    /* charts */
+    .charts { display: grid; grid-template-columns: 1fr 1fr; }
+    .chart { padding: 18px 20px; }
+    .chart + .chart { border-left: 1px solid var(--rule); }
+    .chart h3 { font-size: 13px; font-weight: 500; color: var(--muted); margin-bottom: 10px; }
+
+    @media (max-width: 1000px) {
+        .layout { grid-template-columns: minmax(0, 1fr); }
+        .figures { grid-template-columns: repeat(3, 1fr); }
+        .figure:nth-child(4) { border-left: none; }
+        .figure:nth-child(n+4) { border-top: 1px solid var(--rule); }
+    }
+    @media (max-width: 640px) {
+        .figures, .audit-figures, .charts { grid-template-columns: 1fr; }
+        .figure + .figure, .chart + .chart { border-left: none; border-top: 1px solid var(--rule); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="band">
+    <svg class="icon band-art" width="260" height="260" style="stroke:#fff;stroke-width:0.6" aria-hidden="true"><use href="#i-network"/></svg>
+    <div class="band-inner">
+        <h1>Federated training</h1>
+        <p>Hospitals train one shared model without sending patient records. Choose the setup, run five rounds, and see what the model learned and what it could leak.</p>
     </div>
-    <script>
-        let polling = null;
-        let lossChart = null;
-        let metricsChart = null;
-        let hospitalState = 'idle';
+</section>
 
-        const axis = { x: { ticks: { color: '#94a3b8' }, grid: { color: '#1e293b' } }, y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } } };
+<main class="page">
+    <div class="layout">
+        <aside class="settings sheet">
+            <form onsubmit="startTraining(); return false;">
+                <div class="group">
+                    <div class="group-title"><span class="icon-chip"><svg class="icon"><use href="#i-data"/></svg></span>Data</div>
+                    <div class="field">
+                        <label for="datasetSelect">Dataset</label>
+                        <select id="datasetSelect" onchange="showFileName()">
+                            <option value="diabetes" selected>Diabetes, 768 patients</option>
+                            <option value="heart">Heart disease, 302 patients</option>
+                        </select>
+                        <div class="hint upload">
+                            <input type="file" id="csvFile" accept=".csv" onchange="showFileName()">
+                            <span id="fileName">Using diabetes.csv</span>, or <label for="csvFile">upload a CSV</label>
+                        </div>
+                    </div>
+                </div>
 
-        function showFileName() {
-            const file = document.getElementById('csvFile').files[0];
-            document.getElementById('fileName').textContent = file
-                ? 'Selected: ' + file.name
-                : 'Using: ' + document.getElementById('datasetSelect').value + '.csv';
-        }
+                <div class="group">
+                    <div class="group-title"><span class="icon-chip"><svg class="icon"><use href="#i-network"/></svg></span>Federation</div>
+                    <div class="field">
+                        <label for="hospitalsSelect">Hospitals</label>
+                        <select id="hospitalsSelect">
+                            <option value="2">2</option>
+                            <option value="3">3</option>
+                            <option value="5" selected>5</option>
+                            <option value="8">8</option>
+                            <option value="10">10</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="alphaSelect">Patient mix across hospitals</label>
+                        <select id="alphaSelect">
+                            <option value="0">Similar hospitals (IID)</option>
+                            <option value="1.0" selected>Different hospitals (α = 1.0)</option>
+                            <option value="0.3">Very different hospitals (α = 0.3)</option>
+                        </select>
+                        <div class="hint">Lower α means each hospital's share of sick patients differs more.</div>
+                    </div>
+                    <div class="field">
+                        <label for="strategySelect">Local training</label>
+                        <select id="strategySelect">
+                            <option value="fedavg" selected>FedAvg</option>
+                            <option value="fedprox">FedProx (μ = 0.1)</option>
+                        </select>
+                    </div>
+                </div>
 
-        function initCharts() {
-            // the dashboard keeps working without charts if Chart.js fails to load
-            if (typeof Chart === 'undefined') return;
-            lossChart = new Chart(document.getElementById('lossChart'), {
-                type: 'line',
-                data: { labels: [], datasets: [{ label: 'Loss', data: [], borderColor: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.1)', tension: 0.3, fill: true }] },
-                options: { plugins: { legend: { display: false } }, scales: axis }
-            });
-            metricsChart = new Chart(document.getElementById('metricsChart'), {
-                type: 'line',
-                data: {
-                    labels: [],
-                    datasets: [
-                        { label: 'Accuracy', data: [], borderColor: '#34d399', tension: 0.3 },
-                        { label: 'AUC', data: [], borderColor: '#a78bfa', tension: 0.3 },
-                        { label: 'Recall', data: [], borderColor: '#f87171', tension: 0.3 }
-                    ]
-                },
-                options: {
-                    plugins: { legend: { labels: { color: '#94a3b8' } } },
-                    scales: { ...axis, y: { ...axis.y, min: 0, max: 100 } }
-                }
-            });
-        }
+                <div class="group">
+                    <div class="group-title"><span class="icon-chip"><svg class="icon"><use href="#i-shield"/></svg></span>Privacy and attacks</div>
+                    <div class="field">
+                        <label for="epsilonSelect">Differential privacy</label>
+                        <select id="epsilonSelect">
+                            <option value="0" selected>Off</option>
+                            <option value="8">Standard, ε = 8</option>
+                            <option value="3">Strong, ε = 3</option>
+                            <option value="1">Very strong, ε = 1</option>
+                        </select>
+                        <div class="hint">Each hospital limits every patient's influence and adds calibrated noise. Lower ε protects patients more.</div>
+                    </div>
+                    <div class="field">
+                        <label for="threatSelect">Malicious hospitals</label>
+                        <select id="threatSelect">
+                            <option value="none" selected>None</option>
+                            <option value="1:label_flip">1 hospital flips diagnoses</option>
+                            <option value="1:sign_flip">1 hospital poisons its updates</option>
+                            <option value="2:sign_flip">2 hospitals poison their updates</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="aggregationSelect">Server aggregation</label>
+                        <select id="aggregationSelect">
+                            <option value="mean" selected>Weighted mean (FedAvg)</option>
+                            <option value="median">Median</option>
+                            <option value="trimmed">Trimmed mean, 20%</option>
+                            <option value="krum">Krum</option>
+                        </select>
+                        <div class="hint">Median, trimmed mean and Krum ignore outlying updates from a bad hospital.</div>
+                    </div>
+                </div>
 
-        function pct(v) { return (v * 100).toFixed(1) + '%'; }
+                <div class="form-error" id="formError" role="alert"></div>
+                <button class="btn" type="submit" id="trainBtn"><svg class="icon" style="fill:currentColor;stroke:none"><use href="#i-play"/></svg><span>Start training</span></button>
+            </form>
+        </aside>
 
-        function setStatus(text, mode) {
-            document.getElementById('statusText').textContent = text;
-            const dot = document.getElementById('statusDot');
-            dot.className = 'dot' + (mode === 'running' ? ' active' : mode === 'error' ? ' error' : '');
-            document.getElementById('statusBar').className = 'status-bar' + (mode === 'error' ? ' error' : '');
-        }
+        <section>
+            <div class="status sheet" id="statusBar">
+                <div class="status-left">
+                    <span class="pulse" id="statusDot"></span>
+                    <span id="statusText">Ready to train</span>
+                </div>
+                <div class="progress" id="progress" aria-hidden="true"></div>
+            </div>
 
-        function setButton(running) {
-            const btn = document.getElementById('trainBtn');
-            btn.disabled = running;
-            btn.textContent = running ? 'Training...' : 'Start Federated Training';
-        }
+            <div class="figures sheet">
+                <div class="figure">
+                    <div class="label">Hospitals</div>
+                    <div class="value" id="hospitalsCount">–</div>
+                    <div class="sub" id="hospitalsHint">&nbsp;</div>
+                </div>
+                <div class="figure">
+                    <div class="label">Privacy</div>
+                    <div class="value" id="privacyValue">–</div>
+                    <div class="sub" id="privacyHint">Lower ε, stronger privacy</div>
+                </div>
+                <div class="figure">
+                    <div class="label">Accuracy</div>
+                    <div class="value" id="accuracyValue">–</div>
+                    <div class="delta" id="accuracyDelta"></div>
+                </div>
+                <div class="figure accent">
+                    <div class="label">AUC</div>
+                    <div class="value" id="aucValue">–</div>
+                    <div class="delta" id="aucDelta"></div>
+                </div>
+                <div class="figure">
+                    <div class="label">Recall</div>
+                    <div class="value" id="recallValue">–</div>
+                    <div class="sub">Sick patients caught</div>
+                </div>
+            </div>
 
-        function startTraining() {
-            const formData = new FormData();
-            const fileInput = document.getElementById('csvFile');
-            if (fileInput.files.length > 0) formData.append('file', fileInput.files[0]);
-            formData.append('dataset', document.getElementById('datasetSelect').value);
-            formData.append('hospitals', document.getElementById('hospitalsSelect').value);
-            formData.append('alpha', document.getElementById('alphaSelect').value);
-            formData.append('epsilon', document.getElementById('epsilonSelect').value);
-            formData.append('strategy', document.getElementById('strategySelect').value);
-            formData.append('threat', document.getElementById('threatSelect').value);
-            formData.append('aggregation', document.getElementById('aggregationSelect').value);
+            <div class="block">
+                <div class="block-head">
+                    <h2 class="section-title"><svg class="icon"><use href="#i-hospital"/></svg>Hospitals</h2>
+                    <p class="section-note">Each hospital trains on its own patients. Only model updates leave the building.</p>
+                </div>
+                <div class="sheet table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Hospital</th>
+                                <th class="num">Patients</th>
+                                <th>Positive cases</th>
+                                <th class="num">DP noise σ</th>
+                                <th class="num">Attack score</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="hospitalsGrid">
+                            <tr><td colspan="6" class="empty">Hospitals appear here when training starts.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
 
-            setButton(true);
-            fetch('/start_training', { method: 'POST', body: formData })
-                .then(r => r.json())
-                .then(res => {
-                    if (res.status === 'error') {
-                        setButton(false);
-                        setStatus(res.error, 'error');
-                        return;
-                    }
-                    hospitalState = 'training';
-                    setStatus('Preparing hospitals...', 'running');
-                    document.getElementById('hospitalsGrid').innerHTML = '<p class="empty">Assigning patients to hospitals...</p>';
-                    document.getElementById('roundsTable').innerHTML = '';
-                    ['accuracyValue', 'aucValue', 'recallValue'].forEach(id => document.getElementById(id).textContent = '—');
-                    updateCharts([]);
-                    clearInterval(polling);
-                    polling = setInterval(pollStatus, 2000);
-                })
-                .catch(() => { setButton(false); setStatus('Could not reach the server.', 'error'); });
-        }
+            <div class="block" id="auditBox" hidden>
+                <div class="block-head">
+                    <h2 class="section-title"><svg class="icon"><use href="#i-shield"/></svg>Privacy audit</h2>
+                    <p class="section-note">After training, the server attacks its own models: can it tell whether a given patient was in a hospital's data? The server sees every hospital's update, so it is the strongest attacker here.</p>
+                </div>
+                <div class="sheet">
+                    <div class="audit-figures">
+                        <div class="figure">
+                            <div class="label">Shared model</div>
+                            <div class="value" id="auditGlobal">–</div>
+                            <div class="meter"><i id="meterGlobal"></i></div>
+                        </div>
+                        <div class="figure">
+                            <div class="label">Hospital updates, mean</div>
+                            <div class="value" id="auditMean">–</div>
+                            <div class="meter"><i id="meterMean"></i></div>
+                        </div>
+                        <div class="figure">
+                            <div class="label">Most exposed hospital</div>
+                            <div class="value" id="auditMax">–</div>
+                            <div class="meter"><i id="meterMax"></i></div>
+                            <div class="sub" id="auditMaxHint"></div>
+                        </div>
+                    </div>
+                    <div class="scale-note"><svg class="icon"><use href="#i-alert"/></svg><span>Attack score from 0.50 (the attacker is guessing) to 1.00 (it knows exactly who was in the data). Above 0.60 is a real leak.</span></div>
+                </div>
+            </div>
 
-        function pollStatus() {
-            fetch('/status').then(r => r.json()).then(data => {
-                if (data.setup && data.setup.hospitals) renderHospitals(data.setup, data.audit);
-                renderAudit(data.audit);
+            <div class="block">
+                <div class="block-head">
+                    <h2 class="section-title"><svg class="icon"><use href="#i-chart"/></svg>Progress by round</h2>
+                </div>
+                <div class="charts sheet">
+                    <div class="chart">
+                        <h3>Test loss</h3>
+                        <canvas id="lossChart" height="210"></canvas>
+                    </div>
+                    <div class="chart">
+                        <h3>Test metrics, %</h3>
+                        <canvas id="metricsChart" height="210"></canvas>
+                    </div>
+                </div>
+            </div>
 
-                const rounds = data.rounds || [];
-                if (rounds.length > 0) {
-                    updateRoundsTable(rounds);
-                    updateCharts(rounds);
-                    const last = rounds[rounds.length - 1];
-                    document.getElementById('accuracyValue').textContent = pct(last.accuracy);
-                    document.getElementById('aucValue').textContent = last.auc !== undefined ? last.auc.toFixed(2) : '—';
-                    document.getElementById('recallValue').textContent = last.recall !== undefined ? pct(last.recall) : '—';
-                }
+            <div class="block">
+                <div class="block-head">
+                    <h2 class="section-title"><svg class="icon"><use href="#i-list"/></svg>Rounds</h2>
+                    <p class="section-note">Scores on held-out test patients, at the decision threshold picked on the server's validation set. The round with the best validation AUC is saved as a separate run and never replaces the deployed risk-check models.</p>
+                </div>
+                <div class="sheet table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Round</th>
+                                <th class="num">Loss</th>
+                                <th class="num">Accuracy</th>
+                                <th class="num">AUC</th>
+                                <th class="num">Recall</th>
+                                <th class="num">Threshold</th>
+                            </tr>
+                        </thead>
+                        <tbody id="roundsTable">
+                            <tr><td colspan="6" class="empty">No rounds yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</main>
+{% endblock %}
 
-                if (data.running) {
-                    const done = Math.max(rounds.length - 1, 0);
-                    setStatus(done > 0 ? `Training in progress... round ${done} complete` : 'Training in progress...', 'running');
-                    setButton(true);
-                    if (!polling) polling = setInterval(pollStatus, 2000);
+{% block scripts %}
+<script>
+    const NUM_ROUNDS = 5;
+    const COLORS = { teal: '#0e6b67', ink: '#13242c', amber: '#a86b12', rule: '#e1e7ea', muted: '#56676f' };
+    let polling = null;
+    let lossChart = null;
+    let metricsChart = null;
+    let hospitalState = 'idle';
+
+    const $ = id => document.getElementById(id);
+    const pct = v => (v * 100).toFixed(1) + '%';
+    const letter = i => String.fromCharCode(65 + i);
+    const level = auc => auc >= 0.6 ? 'level-high' : auc >= 0.55 ? 'level-mid' : 'level-low';
+
+    function showFileName() {
+        const file = $('csvFile').files[0];
+        $('fileName').textContent = file ? 'Using ' + file.name : 'Using ' + $('datasetSelect').value + '.csv';
+    }
+
+    function fillUnder(color) {
+        return (ctx) => {
+            const { chart } = ctx;
+            if (!chart.chartArea) return 'transparent';
+            const g = chart.ctx.createLinearGradient(0, chart.chartArea.top, 0, chart.chartArea.bottom);
+            g.addColorStop(0, color + '33');
+            g.addColorStop(1, color + '00');
+            return g;
+        };
+    }
+
+    function initCharts() {
+        if (typeof Chart === 'undefined') return;  // the page still works without charts
+        Chart.defaults.font.family = getComputedStyle(document.body).fontFamily;
+        Chart.defaults.color = COLORS.muted;
+        const line = (label, color, extra = {}) => ({
+            label, data: [], borderColor: color, backgroundColor: fillUnder(color), borderWidth: 2.2,
+            pointRadius: 3, pointBackgroundColor: '#fff', pointBorderWidth: 2, tension: 0.3, ...extra
+        });
+        const scales = {
+            x: { grid: { display: false }, border: { color: COLORS.rule } },
+            y: { grid: { color: COLORS.rule }, border: { display: false } }
+        };
+        const tooltip = { backgroundColor: COLORS.ink, padding: 10, cornerRadius: 6, displayColors: false };
+        lossChart = new Chart($('lossChart'), {
+            type: 'line',
+            data: { labels: [], datasets: [line('Loss', COLORS.ink, { fill: true })] },
+            options: { plugins: { legend: { display: false }, tooltip }, scales }
+        });
+        metricsChart = new Chart($('metricsChart'), {
+            type: 'line',
+            data: {
+                labels: [],
+                datasets: [
+                    line('AUC', COLORS.teal, { fill: true }),
+                    line('Accuracy', COLORS.ink, { borderDash: [5, 4] }),
+                    line('Recall', COLORS.amber)
+                ]
+            },
+            options: {
+                plugins: { legend: { position: 'bottom', labels: { boxWidth: 14, boxHeight: 3, usePointStyle: false } }, tooltip },
+                scales: { ...scales, y: { ...scales.y, min: 0, max: 100 } }
+            }
+        });
+    }
+
+    function setStatus(text, mode) {
+        $('statusText').textContent = text;
+        $('statusDot').className = 'pulse' + (mode ? ' ' + mode : '');
+        $('statusBar').className = 'status sheet' + (mode === 'bad' ? ' error' : '');
+    }
+
+    function setProgress(done) {
+        $('progress').innerHTML = Array.from({ length: NUM_ROUNDS },
+            (_, i) => `<span class="${i < done ? 'done' : ''}"></span>`).join('') + `<em>${done}/${NUM_ROUNDS}</em>`;
+    }
+
+    function setButton(running) {
+        $('trainBtn').disabled = running;
+        $('trainBtn').querySelector('span').textContent = running ? 'Training…' : 'Start training';
+    }
+
+    function showFormError(message) {
+        $('formError').textContent = message || '';
+        $('formError').style.display = message ? 'block' : 'none';
+    }
+
+    function setDelta(id, now, start, format) {
+        if (start === undefined || now === undefined) { $(id).textContent = ''; return; }
+        const d = now - start;
+        $(id).textContent = `${d >= 0 ? '+' : '−'}${format(Math.abs(d))} since start`;
+        $(id).className = 'delta ' + (d >= 0 ? 'up' : 'down');
+    }
+
+    function startTraining() {
+        const formData = new FormData();
+        const file = $('csvFile').files[0];
+        if (file) formData.append('file', file);
+        ['dataset', 'hospitals', 'alpha', 'strategy', 'epsilon', 'threat', 'aggregation'].forEach(name =>
+            formData.append(name, $(name + 'Select').value));
+
+        showFormError('');
+        setButton(true);
+        fetch('/start_training', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(res => {
+                if (res.status === 'error') {
+                    setButton(false);
+                    showFormError(res.error);
                     return;
                 }
+                hospitalState = 'training';
+                setStatus('Assigning patients to hospitals…', 'run');
+                setProgress(0);
+                $('hospitalsGrid').innerHTML = '<tr><td colspan="6" class="empty">Assigning patients to hospitals…</td></tr>';
+                $('roundsTable').innerHTML = '<tr><td colspan="6" class="empty">Waiting for the first round.</td></tr>';
+                ['accuracyValue', 'aucValue', 'recallValue'].forEach(id => $(id).textContent = '–');
+                ['accuracyDelta', 'aucDelta'].forEach(id => $(id).textContent = '');
+                $('auditBox').hidden = true;
+                updateCharts([]);
+                clearInterval(polling);
+                polling = setInterval(pollStatus, 2000);
+            })
+            .catch(() => { setButton(false); showFormError('Could not reach the server. Check that the app is running.'); });
+    }
 
+    function pollStatus() {
+        fetch('/status').then(r => r.json()).then(data => {
+            const rounds = data.rounds || [];
+            const done = Math.max(rounds.length - 1, 0);
+
+            if (rounds.length > 0) {
+                updateRoundsTable(rounds);
+                updateCharts(rounds);
+                const first = rounds[0], last = rounds[rounds.length - 1];
+                $('accuracyValue').textContent = pct(last.accuracy);
+                $('aucValue').textContent = last.auc !== undefined ? last.auc.toFixed(2) : '–';
+                $('recallValue').textContent = last.recall !== undefined ? pct(last.recall) : '–';
+                if (rounds.length > 1) {
+                    setDelta('accuracyDelta', last.accuracy * 100, first.accuracy * 100, v => v.toFixed(1) + ' pts');
+                    setDelta('aucDelta', last.auc, first.auc, v => v.toFixed(2));
+                }
+            }
+
+            if (data.running) {
+                hospitalState = 'training';
+                setStatus(done > 0 ? `Training, round ${done} of ${NUM_ROUNDS} complete` : 'Training in progress', 'run');
+                setProgress(done);
+                setButton(true);
+                if (!polling) polling = setInterval(pollStatus, 2000);
+            } else {
                 clearInterval(polling);
                 polling = null;
                 setButton(false);
                 if (data.error) {
                     hospitalState = 'idle';
-                    setStatus(data.error, 'error');
+                    setStatus(data.error, 'bad');
                 } else if (data.finished) {
                     hospitalState = 'done';
-                    setStatus('Training complete', 'done');
+                    setStatus('Training complete', 'ok');
+                    setProgress(NUM_ROUNDS);
+                } else if (rounds.length > 0) {
+                    hospitalState = 'done';
+                    setStatus('Showing the last training run', '');
+                    setProgress(done);
+                } else {
+                    setProgress(0);
                 }
-                if (data.setup && data.setup.hospitals) renderHospitals(data.setup, data.audit);
-                renderAudit(data.audit);
-            });
-        }
+            }
 
-        function leakLine(audit, hospital) {
-            if (!audit || !audit.hospitals) return '';
-            const a = audit.hospitals.find(x => x.hospital === hospital);
-            return a ? `<div class="leak ${leakClass(a.attack_auc)}">Attack score ${a.attack_auc.toFixed(2)}</div>` : '';
-        }
+            if (data.setup && data.setup.hospitals) renderHospitals(data.setup, data.audit);
+            renderAudit(data.audit);
+        });
+    }
 
-        function leakClass(auc) { return auc >= 0.6 ? 'high' : auc >= 0.55 ? 'mid' : 'low'; }
+    function renderHospitals(setup, audit) {
+        $('hospitalsCount').textContent = setup.num_hospitals;
+        const mix = setup.alpha > 0 ? `Different mix, α = ${setup.alpha}` : 'Similar patient mix';
+        $('hospitalsHint').textContent = mix;
+        $('privacyValue').textContent = setup.target_epsilon ? 'ε ≤ ' + setup.target_epsilon : 'Off';
+        const delta = setup.delta === 1e-5 ? '10⁻⁵' : setup.delta;
+        $('privacyHint').textContent = setup.target_epsilon ? `Per patient, δ = ${delta}` : 'Lower ε, stronger privacy';
 
-        function renderAudit(audit) {
-            const box = document.getElementById('auditBox');
-            if (!audit || !audit.global) { box.style.display = 'none'; return; }
-            box.style.display = 'block';
-            const set = (id, auc) => {
-                const el = document.getElementById(id);
-                el.textContent = auc !== undefined ? auc.toFixed(2) : '—';
-                el.className = 'value leak ' + (auc !== undefined ? leakClass(auc) : '');
-                el.style.fontSize = '24px';
-            };
-            set('auditGlobal', audit.global.attack_auc);
-            set('auditMean', audit.hospital_mean_auc);
-            set('auditMax', audit.hospital_max_auc);
-            const worst = (audit.hospitals || []).reduce((a, b) => (!a || b.attack_auc > a.attack_auc) ? b : a, null);
-            if (worst) document.getElementById('auditMaxHint').textContent =
-                `Hospital ${String.fromCharCode(65 + worst.hospital)} (${worst.patients} patients)`;
-        }
+        const attacks = {};
+        ((audit && audit.hospitals) || []).forEach(a => attacks[a.hospital] = a.attack_auc);
+        const status = hospitalState === 'training' ? '<span class="tag run">Training</span>'
+            : hospitalState === 'done' ? '<span class="tag ok">Done</span>' : '<span class="tag">Idle</span>';
 
-        function renderHospitals(setup, audit) {
-            document.getElementById('hospitalsCount').textContent = setup.num_hospitals;
-            document.getElementById('privacyValue').textContent = setup.target_epsilon ? '≤ ' + setup.target_epsilon : 'Off';
-            document.getElementById('privacyHint').textContent = setup.target_epsilon
-                ? `Per patient, δ = ${setup.delta}`
-                : 'Lower ε = stronger patient privacy';
-            const grid = document.getElementById('hospitalsGrid');
-            const badge = hospitalState === 'training' ? ['training', 'Training'] : hospitalState === 'done' ? ['done', 'Done'] : ['idle', 'Idle'];
-            grid.innerHTML = '';
-            setup.hospitals.forEach(h => {
-                const card = document.createElement('div');
-                card.className = 'hospital' + (h.malicious ? ' malicious' : '');
-                const positive = Math.round(h.positive_rate * 100);
-                card.innerHTML = `
-                    <h3>Hospital ${String.fromCharCode(65 + h.hospital)}</h3>
-                    <div class="meta">${h.patients} patients</div>
-                    <div class="bar"><div style="width:${positive}%"></div></div>
-                    <div class="bar-label">${positive}% positive cases</div>
-                    ${h.noise_multiplier !== undefined ? `<div class="dp">DP noise σ = ${h.noise_multiplier}</div>` : ''}
-                    ${leakLine(audit, h.hospital)}
-                    <span class="badge ${badge[0]}">${badge[1]}</span>${h.malicious ? '<span class="badge bad">Malicious</span>' : ''}`;
-                grid.appendChild(card);
-            });
-        }
+        $('hospitalsGrid').innerHTML = setup.hospitals.map(h => {
+            const positive = Math.round(h.positive_rate * 100);
+            const attack = attacks[h.hospital];
+            return `<tr class="${h.malicious ? 'malicious' : ''}">
+                <td><div class="who"><span class="badge">${letter(h.hospital)}</span>Hospital ${letter(h.hospital)}</div></td>
+                <td class="num">${h.patients}</td>
+                <td><div class="share"><div class="share-bar"><div style="width:${positive}%"></div></div>${positive}%</div></td>
+                <td class="num">${h.noise_multiplier !== undefined ? h.noise_multiplier.toFixed(2) : '–'}</td>
+                <td class="num ${attack !== undefined ? level(attack) : ''}">${attack !== undefined ? attack.toFixed(2) : '–'}</td>
+                <td>${status} ${h.malicious ? '<span class="tag bad">Malicious</span>' : ''}</td>
+            </tr>`;
+        }).join('');
+    }
 
-        function updateCharts(rounds) {
-            if (!lossChart || !metricsChart) return;
-            const labels = rounds.map(r => 'Round ' + r.round);
-            lossChart.data.labels = labels;
-            lossChart.data.datasets[0].data = rounds.map(r => r.loss);
-            lossChart.update();
-            metricsChart.data.labels = labels;
-            metricsChart.data.datasets[0].data = rounds.map(r => (r.accuracy * 100).toFixed(1));
-            metricsChart.data.datasets[1].data = rounds.map(r => r.auc !== undefined ? (r.auc * 100).toFixed(1) : null);
-            metricsChart.data.datasets[2].data = rounds.map(r => r.recall !== undefined ? (r.recall * 100).toFixed(1) : null);
-            metricsChart.update();
-        }
+    function renderAudit(audit) {
+        if (!audit || !audit.global) { $('auditBox').hidden = true; return; }
+        $('auditBox').hidden = false;
+        const set = (id, meter, auc) => {
+            $(id).textContent = auc !== undefined ? auc.toFixed(2) : '–';
+            $(id).className = 'value ' + (auc !== undefined ? level(auc) : '');
+            // meter runs from 0.5 (guessing) to 1.0 (full knowledge)
+            $(meter).style.left = (auc !== undefined ? Math.min(100, Math.max(0, (auc - 0.5) * 200)) : 0) + '%';
+        };
+        set('auditGlobal', 'meterGlobal', audit.global.attack_auc);
+        set('auditMean', 'meterMean', audit.hospital_mean_auc);
+        set('auditMax', 'meterMax', audit.hospital_max_auc);
+        const worst = (audit.hospitals || []).reduce((a, b) => (!a || b.attack_auc > a.attack_auc) ? b : a, null);
+        $('auditMaxHint').textContent = worst ? `Hospital ${letter(worst.hospital)}, ${worst.patients} patients` : '';
+    }
 
-        function updateRoundsTable(rounds) {
-            const table = document.getElementById('roundsTable');
-            table.innerHTML = '<div class="round-row head"><span>Round</span><span>Loss</span><span>Accuracy</span><span>AUC</span><span>Recall</span><span>Threshold</span></div>';
-            rounds.forEach(r => {
-                const row = document.createElement('div');
-                row.className = 'round-row';
-                row.innerHTML = `<span>${r.round === 0 ? 'Initial' : 'Round ' + r.round}</span>
-                    <span>${r.loss}</span>
-                    <span style="color:#34d399">${pct(r.accuracy)}</span>
-                    <span style="color:#a78bfa">${r.auc !== undefined ? r.auc.toFixed(2) : '—'}</span>
-                    <span style="color:#f87171">${r.recall !== undefined ? pct(r.recall) : '—'}</span>
-                    <span style="color:#94a3b8">${r.threshold !== undefined ? r.threshold.toFixed(2) : '0.50'}</span>`;
-                table.appendChild(row);
-            });
-        }
+    function updateCharts(rounds) {
+        if (!lossChart || !metricsChart) return;
+        const labels = rounds.map(r => r.round === 0 ? 'Start' : 'R' + r.round);
+        const asPct = (key) => rounds.map(r => r[key] !== undefined ? +(r[key] * 100).toFixed(1) : null);
+        lossChart.data.labels = labels;
+        lossChart.data.datasets[0].data = rounds.map(r => r.loss);
+        lossChart.update();
+        metricsChart.data.labels = labels;
+        metricsChart.data.datasets[0].data = asPct('auc');
+        metricsChart.data.datasets[1].data = asPct('accuracy');
+        metricsChart.data.datasets[2].data = asPct('recall');
+        metricsChart.update();
+    }
 
-        initCharts();
-        pollStatus();
-    </script>
-</body>
-</html>
+    function updateRoundsTable(rounds) {
+        $('roundsTable').innerHTML = rounds.map(r => `<tr>
+            <td>${r.round === 0 ? 'Before training' : 'Round ' + r.round}</td>
+            <td class="num">${r.loss.toFixed(3)}</td>
+            <td class="num">${pct(r.accuracy)}</td>
+            <td class="num">${r.auc !== undefined ? r.auc.toFixed(2) : '–'}</td>
+            <td class="num">${r.recall !== undefined ? pct(r.recall) : '–'}</td>
+            <td class="num">${r.threshold !== undefined ? r.threshold.toFixed(2) : '0.50'}</td>
+        </tr>`).join('');
+    }
+
+    initCharts();
+    setProgress(0);
+    pollStatus();
+</script>
+{% endblock %}

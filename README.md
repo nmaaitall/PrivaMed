@@ -111,6 +111,18 @@ and compares FedAvg's weighted mean with three robust aggregation rules from Flo
 
 Models trained with malicious hospitals are never deployed (`simulate.py` refuses `--deploy` with `--malicious`).
 
+## 🔒 Running It as a Public Demo
+
+The web app is built to be safe to expose as a public demo (it is not a medical product):
+
+- **One training run at a time**, guarded by a lock, and a **cooldown per visitor** (`PRIVAMED_TRAINING_COOLDOWN`, 120 s in Docker) so one client cannot keep the server busy
+- **Time limit** on every run (`PRIVAMED_TRAINING_TIMEOUT`, 15 min): the run and all its Ray workers are stopped, and they are also stopped when the app shuts down
+- **Uploaded CSVs** are capped at 5 MB, 50,000 rows and 50 columns, saved under a fixed name and **deleted when their run ends**
+- **Error messages** shown to visitors never include tracebacks or file paths
+- **Requests from other websites are rejected** (Origin check), and prediction inputs must be finite, plausible numbers
+- **Security headers**: Content Security Policy (framing allowed only by Hugging Face), `nosniff`, referrer and permissions policies; Chart.js is pinned and checked with Subresource Integrity
+- Every visitor sees the same latest training run: do not upload real patient data to the public demo
+
 ## 📊 Features
 
 - **Federated Training Dashboard**: Real-time visualization of distributed training
@@ -122,7 +134,7 @@ Models trained with malicious hospitals are never deployed (`simulate.py` refuse
 - **Safe Deployment**: Training from the dashboard is saved under `runs/` and never replaces the deployed prediction models
 - **Malicious Hospital Simulation**: Label flipping or model poisoning, defended by median, trimmed mean or Krum aggregation
 - **Privacy Audit**: After every training run, a membership inference attack measures how much the shared model and each hospital's update leak, shown in the dashboard
-- **Tested**: 49 pytest tests (data pipeline, privacy accounting, attacks, robust aggregation, FedProx, explanations, API) run on every push with GitHub Actions
+- **Tested**: 64 pytest tests (data pipeline, privacy accounting, attacks, robust aggregation, FedProx, explanations, API, security) run on every push with GitHub Actions
 - **Medical Metrics**: Accuracy, AUC, Recall, Precision and F1 every round
 - **Input Validation**: Uploaded CSVs and prediction inputs are checked before use
 - **No Telemetry**: Flower usage telemetry is switched off

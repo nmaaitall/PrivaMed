@@ -33,6 +33,8 @@ from sklearn.model_selection import train_test_split
 
 SEED = 42
 TEST_SIZE = 0.2
+MAX_ROWS = 50_000  # uploaded datasets: keeps a public demo run short
+MAX_COLUMNS = 50
 VAL_SIZE = 0.2  # share of the non-test data held by the server for validation
 
 # Columns where 0 is not a real measurement and means "missing".
@@ -84,6 +86,10 @@ def validate_csv(file_path):
         return "CSV needs at least one feature column and a target column."
     if len(data) < 50:
         return "CSV needs at least 50 rows."
+    if len(data) > MAX_ROWS:
+        return f"CSV can have at most {MAX_ROWS:,} rows."
+    if data.shape[1] > MAX_COLUMNS:
+        return f"CSV can have at most {MAX_COLUMNS} columns."
     if not all(pd.api.types.is_numeric_dtype(t) for t in data.dtypes):
         return "All columns must be numeric."
     if data.isnull().any().any():

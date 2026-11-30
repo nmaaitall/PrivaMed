@@ -1,13 +1,19 @@
+import atexit
 import json
+import math
 import os
+import re
+import signal
 import subprocess
 import sys
 import threading
+import time
+from urllib.parse import urlparse
 
 import numpy as np
 import tensorflow as tf
 from flask import Flask, jsonify, render_template, request
-from werkzeug.utils import secure_filename
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from data import meta_path, model_path, transform, validate_csv, write_json_atomic
 from explain import explain
@@ -15,7 +21,30 @@ from explain import explain
 app = Flask(__name__)
 app.config["UPLOAD_FOLDER"] = "uploads"
 app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB upload limit
+# seconds one visitor must wait between training runs, and the longest a run may take
+app.config["TRAINING_COOLDOWN"] = int(os.environ.get("PRIVAMED_TRAINING_COOLDOWN", 60))
+app.config["TRAINING_TIMEOUT"] = int(os.environ.get("PRIVAMED_TRAINING_TIMEOUT", 900))
 os.makedirs("uploads", exist_ok=True)
+
+# behind a reverse proxy (e.g. Hugging Face Spaces) take the client IP from X-Forwarded-For
+if os.environ.get("PRIVAMED_BEHIND_PROXY") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+UPLOAD_PATH = os.path.join("uploads", "uploaded_dataset.csv")
+MAX_FEATURE_VALUE = 1e5  # larger inputs are not plausible patient measurements
+
+CSP = "; ".join([
+    "default-src 'self'",
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    "img-src 'self' data:",
+    "connect-src 'self'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    # Hugging Face shows the Space inside an iframe on huggingface.co
+    "frame-ancestors 'self' https://huggingface.co https://*.hf.space",
+])
 
 NUM_ROUNDS = 5
 ALLOWED_HOSPITALS = {2, 3, 5, 8, 10}
@@ -37,6 +66,22 @@ AUDIT_FILE = "privacy_audit.json"
 LOG_FILE = "training.log"
 
 training_status = {"running": False, "finished": False, "error": None}
+training_lock = threading.Lock()  # only one training run at a time
+last_training_by_client = {}  # client IP -> time of their last training start
+current_process = {"process": None}  # the running simulate.py, stopped if the app exits
+
+
+def stop_current_training():
+    process = current_process["process"]
+    if process is not None and process.poll() is None:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+atexit.register(stop_current_training)
+
 
 # form field -> dataset column, in the exact column order the model expects
 FORM_FIELDS = {
@@ -78,7 +123,21 @@ def load_artifacts(name):
 
 
 def run_training(file_path, num_hospitals, alpha, epsilon, strategy, aggregation, malicious, attack):
-    training_status.update(running=True, finished=False, error=None)
+    try:
+        _run_training(file_path, num_hospitals, alpha, epsilon, strategy, aggregation, malicious, attack)
+    except Exception:
+        app.logger.exception("Training crashed")
+        training_status["error"] = "Training failed. Try different settings."
+    finally:
+        # uploaded data is only kept for the run that uses it
+        if file_path == UPLOAD_PATH and os.path.exists(UPLOAD_PATH):
+            os.remove(UPLOAD_PATH)
+        training_status.update(running=False, finished=True)
+        if training_lock.locked():
+            training_lock.release()
+
+
+def _run_training(file_path, num_hospitals, alpha, epsilon, strategy, aggregation, malicious, attack):
     write_json_atomic(RESULTS_FILE, [])
     write_json_atomic(HOSPITALS_FILE, {})
     write_json_atomic(AUDIT_FILE, {})
@@ -96,11 +155,19 @@ def run_training(file_path, num_hospitals, alpha, epsilon, strategy, aggregation
         "--attack", attack,
     ]
     with open(LOG_FILE, "w") as log:
-        result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
+        # own process group, so a timeout can stop simulate.py and every Ray worker it started
+        process = subprocess.Popen(command, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+        current_process["process"] = process
+        try:
+            returncode = process.wait(timeout=app.config["TRAINING_TIMEOUT"])
+        except subprocess.TimeoutExpired:
+            stop_current_training()
+            process.wait()
+            training_status["error"] = "Training took too long and was stopped. Try fewer hospitals."
+            return
 
-    if result.returncode != 0:
-        training_status["error"] = last_log_line() or "Training failed. Check training.log."
-    training_status.update(running=False, finished=True)
+    if returncode != 0:
+        training_status["error"] = public_error(last_log_line())
 
 
 def last_log_line():
@@ -112,6 +179,30 @@ def last_log_line():
         return None
 
 
+def public_error(line):
+    """Turn the last log line into a message that is safe to show to visitors."""
+    generic = "Training failed. Try different settings or fewer hospitals."
+    if not line:
+        return generic
+    message = re.sub(r"^[A-Za-z]+(Error|Exception): ", "", line.strip())
+    # never show tracebacks, file paths or internals
+    if any(marker in message for marker in ("Traceback", 'File "', "/", "\\", "0x")):
+        return generic
+    return message[:200]
+
+
+def client_id():
+    return request.remote_addr or "unknown"
+
+
+def same_origin():
+    """Reject form posts sent by other websites (a browser always sends Origin on them)."""
+    origin = request.headers.get("Origin")
+    if not origin or origin == "null":
+        return origin is None
+    return urlparse(origin).netloc == request.host
+
+
 def read_json(path, default):
     try:
         with open(path) as f:
@@ -120,23 +211,39 @@ def read_json(path, default):
         return default
 
 
+@app.after_request
+def security_headers(response):
+    response.headers["Content-Security-Policy"] = CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    return response
+
+
+@app.errorhandler(413)
+def too_large(_):
+    return jsonify({"status": "error", "error": "The file is too large. The limit is 5 MB."}), 413
+
+
 @app.route("/")
 def index():
-    return render_template("landing.html")
+    return render_template("landing.html", active="overview")
 
 
 @app.route("/dashboard")
 def dashboard():
-    return render_template("index.html")
+    return render_template("index.html", active="training")
 
 
 @app.route("/predict")
 def predict():
-    return render_template("predict.html")
+    return render_template("predict.html", active="predict")
 
 
 @app.route("/predict_result", methods=["POST"])
 def predict_result():
+    if not same_origin():
+        return jsonify({"error": "Requests from other sites are not allowed"}), 403
     diagnosis_type = request.form.get("diagnosis_type", "diabetes")
     spec = FORM_FIELDS.get(diagnosis_type)
     if spec is None:
@@ -150,6 +257,8 @@ def predict_result():
         ]
     except ValueError:
         return jsonify({"error": "All inputs must be numbers"}), 400
+    if any(v is not None and (not math.isfinite(v) or abs(v) > MAX_FEATURE_VALUE) for v in features):
+        return jsonify({"error": "One of the values is outside the plausible range"}), 400
 
     try:
         model, meta = load_artifacts(diagnosis_type)
@@ -189,8 +298,16 @@ def predict_result():
 
 @app.route("/start_training", methods=["POST"])
 def start_training():
+    if not same_origin():
+        return jsonify({"status": "error", "error": "Requests from other sites are not allowed"}), 403
     if training_status["running"]:
-        return jsonify({"status": "already running"})
+        return jsonify({"status": "error", "error": "A training run is already in progress. Wait for it to finish."}), 409
+
+    cooldown = app.config["TRAINING_COOLDOWN"]
+    waited = time.time() - last_training_by_client.get(client_id(), 0)
+    if waited < cooldown:
+        return jsonify({"status": "error",
+                        "error": f"Please wait {int(cooldown - waited) + 1} seconds before starting another run."}), 429
 
     try:
         num_hospitals = int(request.form.get("hospitals", 5))
@@ -223,17 +340,27 @@ def start_training():
         return jsonify({"status": "error", "error": "Unknown dataset"}), 400
     file_path = BUILTIN_DATASETS[dataset]
 
-    if "file" in request.files and request.files["file"].filename != "":
-        file = request.files["file"]
-        filename = secure_filename(file.filename)
-        if not filename.lower().endswith(".csv"):
-            return jsonify({"status": "error", "error": "Only .csv files are allowed"}), 400
-        file_path = os.path.join(app.config["UPLOAD_FOLDER"], filename)
-        file.save(file_path)
-        error = validate_csv(file_path)
-        if error:
-            return jsonify({"status": "error", "error": error}), 400
+    if not training_lock.acquire(blocking=False):
+        return jsonify({"status": "error", "error": "A training run is already in progress. Wait for it to finish."}), 409
 
+    try:
+        if "file" in request.files and request.files["file"].filename != "":
+            file = request.files["file"]
+            if not file.filename.lower().endswith(".csv"):
+                raise ValueError("Only .csv files are allowed")
+            # one fixed name: the upload is deleted when its run ends
+            file.save(UPLOAD_PATH)
+            file_path = UPLOAD_PATH
+            error = validate_csv(file_path)
+            if error:
+                os.remove(UPLOAD_PATH)
+                raise ValueError(error)
+    except ValueError as exc:
+        training_lock.release()
+        return jsonify({"status": "error", "error": str(exc)}), 400
+
+    last_training_by_client[client_id()] = time.time()
+    training_status.update(running=True, finished=False, error=None)
     thread = threading.Thread(
         target=run_training,
         args=(file_path, num_hospitals, alpha, epsilon, strategy, aggregation, malicious, attack),
