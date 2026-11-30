@@ -14,7 +14,9 @@ pinned: false
 A privacy-preserving federated learning system that trains AI models across multiple hospitals without sharing patient data, with optional patient-level differential privacy.
 
 ## 🎯 Live Demo
-[Try PrivaMed](https://huggingface.co/spaces/NMMAITA/PrivaMed)
+**[nmmaita-privamed.hf.space](https://nmmaita-privamed.hf.space)**: run a federated training round or check a patient's risk in the browser.
+
+![PrivaMed demo: overview, risk check with explanation, and training dashboard](docs/demo.gif)
 
 ## 🔬 What It Does
 
