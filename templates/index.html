@@ -36,6 +36,16 @@
         .bar div { height: 100%; background: #f87171; }
         .bar-label { color: #64748b; font-size: 11px; margin-bottom: 10px; }
         .dp { color: #a78bfa; font-size: 11px; margin-bottom: 10px; }
+        .leak { font-size: 11px; margin-bottom: 10px; }
+        .leak.high { color: #f87171; } .leak.mid { color: #fbbf24; } .leak.low { color: #34d399; }
+        .audit { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; }
+        .audit h2 { font-size: 16px; color: #94a3b8; margin-bottom: 6px; }
+        .audit .sub { color: #64748b; font-size: 12px; margin-bottom: 18px; line-height: 1.5; }
+        .audit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+        .audit-item { background: #0f172a; border-radius: 10px; padding: 16px; }
+        .audit-item h3 { color: #94a3b8; font-size: 12px; margin-bottom: 6px; }
+        .audit-item .value { font-size: 24px; font-weight: bold; }
+        .audit-item .hint { color: #64748b; font-size: 11px; margin-top: 4px; }
         .badge { display: inline-block; padding: 4px 10px; border-radius: 20px; font-size: 12px; }
         .badge.idle { background: #334155; color: #94a3b8; }
         .badge.training { background: #0c4a6e; color: #38bdf8; }
@@ -102,9 +112,15 @@
         <div class="setup">
             <div>
                 <h3>DATASET</h3>
-                <label class="upload-label" for="csvFile">Choose CSV File</label>
-                <input type="file" id="csvFile" accept=".csv" onchange="showFileName()">
-                <div class="file-name" id="fileName">Using default: diabetes.csv</div>
+                <select id="datasetSelect" onchange="showFileName()">
+                    <option value="diabetes" selected>Diabetes (768 patients)</option>
+                    <option value="heart">Heart disease (302 patients)</option>
+                </select>
+                <div style="margin-top:10px;">
+                    <label class="upload-label" for="csvFile">Or upload a CSV</label>
+                    <input type="file" id="csvFile" accept=".csv" onchange="showFileName()">
+                </div>
+                <div class="file-name" id="fileName">Using: diabetes.csv</div>
             </div>
             <div>
                 <h3>NUMBER OF HOSPITALS</h3>
@@ -158,6 +174,16 @@
             <p class="empty">Hospitals appear here when training starts.</p>
         </div>
 
+        <div class="audit" id="auditBox" style="display:none">
+            <h2>Privacy Audit: Membership Inference Attack</h2>
+            <div class="sub">After training, PrivaMed attacks its own models: can an attacker tell whether a patient was in the training data? Score 0.50 = the attacker is guessing, 1.00 = the attacker knows exactly who was there. The server sees each hospital's update, so it is the strongest attacker here.</div>
+            <div class="audit-grid">
+                <div class="audit-item"><h3>SHARED MODEL</h3><div class="value" id="auditGlobal">—</div><div class="hint">Attack on the final global model</div></div>
+                <div class="audit-item"><h3>HOSPITAL UPDATES (MEAN)</h3><div class="value" id="auditMean">—</div><div class="hint">Attack by the server on each hospital's update</div></div>
+                <div class="audit-item"><h3>MOST EXPOSED HOSPITAL</h3><div class="value" id="auditMax">—</div><div class="hint" id="auditMaxHint">Highest attack score</div></div>
+            </div>
+        </div>
+
         <div class="charts">
             <div class="chart-box">
                 <h3>Loss per Round</h3>
@@ -187,7 +213,9 @@
 
         function showFileName() {
             const file = document.getElementById('csvFile').files[0];
-            if (file) document.getElementById('fileName').textContent = 'Selected: ' + file.name;
+            document.getElementById('fileName').textContent = file
+                ? 'Selected: ' + file.name
+                : 'Using: ' + document.getElementById('datasetSelect').value + '.csv';
         }
 
         function initCharts() {
@@ -234,6 +262,7 @@
             const formData = new FormData();
             const fileInput = document.getElementById('csvFile');
             if (fileInput.files.length > 0) formData.append('file', fileInput.files[0]);
+            formData.append('dataset', document.getElementById('datasetSelect').value);
             formData.append('hospitals', document.getElementById('hospitalsSelect').value);
             formData.append('alpha', document.getElementById('alphaSelect').value);
             formData.append('epsilon', document.getElementById('epsilonSelect').value);
@@ -262,7 +291,8 @@
 
         function pollStatus() {
             fetch('/status').then(r => r.json()).then(data => {
-                if (data.setup && data.setup.hospitals) renderHospitals(data.setup);
+                if (data.setup && data.setup.hospitals) renderHospitals(data.setup, data.audit);
+                renderAudit(data.audit);
 
                 const rounds = data.rounds || [];
                 if (rounds.length > 0) {
@@ -292,11 +322,38 @@
                     hospitalState = 'done';
                     setStatus('Training complete', 'done');
                 }
-                if (data.setup && data.setup.hospitals) renderHospitals(data.setup);
+                if (data.setup && data.setup.hospitals) renderHospitals(data.setup, data.audit);
+                renderAudit(data.audit);
             });
         }
 
-        function renderHospitals(setup) {
+        function leakLine(audit, hospital) {
+            if (!audit || !audit.hospitals) return '';
+            const a = audit.hospitals.find(x => x.hospital === hospital);
+            return a ? `<div class="leak ${leakClass(a.attack_auc)}">Attack score ${a.attack_auc.toFixed(2)}</div>` : '';
+        }
+
+        function leakClass(auc) { return auc >= 0.6 ? 'high' : auc >= 0.55 ? 'mid' : 'low'; }
+
+        function renderAudit(audit) {
+            const box = document.getElementById('auditBox');
+            if (!audit || !audit.global) { box.style.display = 'none'; return; }
+            box.style.display = 'block';
+            const set = (id, auc) => {
+                const el = document.getElementById(id);
+                el.textContent = auc !== undefined ? auc.toFixed(2) : '—';
+                el.className = 'value leak ' + (auc !== undefined ? leakClass(auc) : '');
+                el.style.fontSize = '24px';
+            };
+            set('auditGlobal', audit.global.attack_auc);
+            set('auditMean', audit.hospital_mean_auc);
+            set('auditMax', audit.hospital_max_auc);
+            const worst = (audit.hospitals || []).reduce((a, b) => (!a || b.attack_auc > a.attack_auc) ? b : a, null);
+            if (worst) document.getElementById('auditMaxHint').textContent =
+                `Hospital ${String.fromCharCode(65 + worst.hospital)} (${worst.patients} patients)`;
+        }
+
+        function renderHospitals(setup, audit) {
             document.getElementById('hospitalsCount').textContent = setup.num_hospitals;
             document.getElementById('privacyValue').textContent = setup.target_epsilon ? '≤ ' + setup.target_epsilon : 'Off';
             document.getElementById('privacyHint').textContent = setup.target_epsilon
@@ -315,6 +372,7 @@
                     <div class="bar"><div style="width:${positive}%"></div></div>
                     <div class="bar-label">${positive}% positive cases</div>
                     ${h.noise_multiplier !== undefined ? `<div class="dp">DP noise σ = ${h.noise_multiplier}</div>` : ''}
+                    ${leakLine(audit, h.hospital)}
                     <span class="badge ${badge[0]}">${badge[1]}</span>`;
                 grid.appendChild(card);
             });

@@ -15,6 +15,9 @@ code as client.py) so many seeds and settings finish in minutes.
 
 Example:
     python experiments.py --data diabetes.csv heart.csv --seeds 3
+
+Privacy audit (membership inference attack with and without DP):
+    python experiments.py --audit --data diabetes.csv heart.csv --seeds 3
 """
 
 import argparse
@@ -31,6 +34,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import tensorflow as tf  # noqa: E402
 
+import privacy  # noqa: E402
+from attacks import audit  # noqa: E402
 from data import partition_all, prepare  # noqa: E402
 from model import create_model  # noqa: E402
 from training import evaluate, local_train  # noqa: E402
@@ -108,6 +113,79 @@ def run_federated(d, parts, seed, proximal_mu=0.0):
     return {m: best[m] for m in METRICS}
 
 
+AUDIT_EPSILONS = [0.0, 8.0, 3.0, 1.0]  # 0 = no differential privacy
+
+
+def run_audited_fedavg(d, parts, seed, target_epsilon):
+    """FedAvg (optionally with DP-SGD), then attack the final model and last updates."""
+    fresh_session()
+    tf.random.set_seed(seed)
+    shape = d["X_train"].shape[1]
+    global_model = create_model(shape)
+    sizes = np.array([len(idx) for idx in parts], dtype="float64")
+    noise = ([privacy.noise_for_target_epsilon(len(idx), target_epsilon, ROUNDS) for idx in parts]
+             if target_epsilon > 0 else None)
+    locals_ = {}
+    for r in range(ROUNDS):
+        global_weights = global_model.get_weights()
+        for k, idx in enumerate(parts):
+            local = create_model(shape)
+            local.set_weights(global_weights)
+            x, y = d["X_train"][idx], d["y_train"][idx]
+            if noise:
+                privacy.dp_train(local, x, y, noise[k], seed=seed * 10000 + r * 100 + k)
+            else:
+                local_train(local, x, y, LOCAL_EPOCHS, BATCH_SIZE, seed=seed * 10000 + r * 100 + k)
+            locals_[k] = local
+        global_model.set_weights([
+            sum(w * locals_[k].get_weights()[i] for k, w in enumerate(sizes / sizes.sum()))
+            for i in range(len(global_weights))
+        ])
+    attack = audit(global_model, locals_, d, parts)
+    return {
+        "test_auc": evaluate(global_model, d)["auc"],
+        "global_attack_auc": attack["global"]["attack_auc"],
+        "hospital_mean_attack_auc": attack["hospital_mean_auc"],
+        "hospital_max_attack_auc": attack["hospital_max_auc"],
+    }
+
+
+def run_privacy_audit(args):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, "privacy_audit.json")
+    config = {"hospitals": args.hospitals, "seeds": args.seeds, "rounds": ROUNDS, "local_epochs": LOCAL_EPOCHS}
+    results = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            results = json.load(f)
+    if results.get("_config") != config:
+        results = {}
+    results["_config"] = config
+    for file_path in args.data:
+        d = prepare(file_path)
+        parts = partition_all(d["y_train"], args.hospitals, 0.0)
+        results.setdefault(d["name"], {})
+        for eps in AUDIT_EPSILONS:
+            key = f"epsilon={eps:g}" if eps else "no DP"
+            if key in results[d["name"]]:
+                print(f"{d['name']} | {key} | already done, skipping", flush=True)
+                continue
+            runs = [run_audited_fedavg(d, parts, seed, eps) for seed in range(1, args.seeds + 1)]
+            results[d["name"]][key] = {
+                m: {"mean": round(float(np.mean([r[m] for r in runs])), 4),
+                    "std": round(float(np.std([r[m] for r in runs])), 4)}
+                for m in runs[0]
+            }
+            row = results[d["name"]][key]
+            print(f"{d['name']} | {key} | test AUC {row['test_auc']['mean']:.3f} | attack AUC: "
+                  f"global {row['global_attack_auc']['mean']:.3f}, "
+                  f"hospital mean {row['hospital_mean_attack_auc']['mean']:.3f}, "
+                  f"max {row['hospital_max_attack_auc']['mean']:.3f}", flush=True)
+            with open(path, "w") as f:
+                json.dump(results, f, indent=2)
+    print(f"Saved {path}")
+
+
 def plot(results, path):
     datasets = list(results)
     fig, axes = plt.subplots(1, len(datasets), figsize=(7 * len(datasets), 5), squeeze=False)
@@ -138,7 +216,13 @@ def main():
     parser.add_argument("--hospitals", type=int, default=5)
     parser.add_argument("--seeds", type=int, default=3)
     parser.add_argument("--mu", type=float, default=0.1, help="FedProx proximal term strength")
+    parser.add_argument("--audit", action="store_true",
+                        help="run the membership inference privacy audit instead of the comparison")
     args = parser.parse_args()
+
+    if args.audit:
+        run_privacy_audit(args)
+        return
 
     os.makedirs(OUT_DIR, exist_ok=True)
     results_path = os.path.join(OUT_DIR, "results.json")

@@ -5,11 +5,14 @@ model is scored on two sets that no hospital trained on:
 - a validation set held by the server, used to pick the best round (highest
   validation AUC) and the decision threshold (Youden's J)
 - a test set, used only to report results, never to make choices
+After training, a privacy audit runs a membership inference attack on the
+final global model and on every hospital's last update (attacks.py).
 The best round is saved together with its preprocessing and threshold, in
 runs/ by default, or in the project root (the deployed prediction models)
 when "output-dir" is "." (simulate.py --deploy).
 """
 
+import json
 import os
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
@@ -18,11 +21,13 @@ from flwr.app import ArrayRecord, ConfigRecord, Context, MetricRecord  # noqa: E
 from flwr.serverapp import Grid, ServerApp  # noqa: E402
 from flwr.serverapp.strategy import FedAvg, FedProx  # noqa: E402
 
-from data import RUNS_DIR, meta_path, model_path, prepare, write_json_atomic  # noqa: E402
+from attacks import audit  # noqa: E402
+from data import RUNS_DIR, meta_path, model_path, partition_all, prepare, write_json_atomic  # noqa: E402
 from model import create_model  # noqa: E402
 from training import evaluate  # noqa: E402
 
 RESULTS_FILE = "training_results.json"
+AUDIT_FILE = "privacy_audit.json"
 
 DEFAULTS = {
     "data-path": "diabetes.csv",
@@ -85,8 +90,56 @@ def get_evaluate_fn(cfg):
     return evaluate_round
 
 
+def with_update_capture(strategy_cls):
+    """Strategy that keeps each hospital's latest update for the privacy audit."""
+
+    class CapturingStrategy(strategy_cls):
+        latest_updates = {}
+
+        def aggregate_train(self, server_round, replies):
+            replies = list(replies)
+            for msg in replies:
+                if msg.has_content() and "hospital-id" in msg.content["metrics"]:
+                    hospital = int(msg.content["metrics"]["hospital-id"])
+                    self.latest_updates[hospital] = msg.content["arrays"].to_numpy_ndarrays()
+            return super().aggregate_train(server_round, replies)
+
+    return CapturingStrategy
+
+
+def run_privacy_audit(cfg, final_arrays, updates):
+    d = prepare(cfg["data-path"])
+    shape = d["X_test"].shape[1]
+
+    def model_from(weights):
+        model = create_model(input_shape=shape)
+        model.set_weights(weights)
+        return model
+
+    partitions = partition_all(d["y_train"], int(cfg["num-hospitals"]), float(cfg["alpha"]))
+    result = audit(
+        model_from(final_arrays.to_numpy_ndarrays()),
+        {h: model_from(w) for h, w in updates.items()},
+        d,
+        partitions,
+    )
+    result["target_epsilon"] = cfg["target-epsilon"] or None
+    write_json_atomic(AUDIT_FILE, result, indent=2)
+
+    # attach the audit to the saved model's metadata
+    path = meta_path(d["name"], cfg["output-dir"])
+    if os.path.exists(path):
+        with open(path) as f:
+            meta = json.load(f)
+        meta["privacy_audit"] = result
+        write_json_atomic(path, meta, indent=2)
+    print(f"Privacy audit: global attack AUC {result['global']['attack_auc']}, "
+          f"hospital updates mean {result.get('hospital_mean_auc')} / max {result.get('hospital_max_auc')}")
+
+
 def run_federation(grid: Grid, cfg: dict) -> None:
     write_json_atomic(RESULTS_FILE, [])
+    write_json_atomic(AUDIT_FILE, {})
 
     input_shape = prepare(cfg["data-path"])["X_test"].shape[1]
     initial = ArrayRecord(create_model(input_shape=input_shape).get_weights())
@@ -99,11 +152,12 @@ def run_federation(grid: Grid, cfg: dict) -> None:
         min_available_nodes=num_hospitals,
     )
     if cfg["strategy"] == "fedprox":
-        strategy = FedProx(proximal_mu=float(cfg["proximal-mu"]), **common)
+        strategy = with_update_capture(FedProx)(proximal_mu=float(cfg["proximal-mu"]), **common)
     else:
-        strategy = FedAvg(**common)
+        strategy = with_update_capture(FedAvg)(**common)
+    strategy.latest_updates = {}
 
-    strategy.start(
+    result = strategy.start(
         grid=grid,
         initial_arrays=initial,
         num_rounds=int(cfg["num-server-rounds"]),
@@ -117,6 +171,7 @@ def run_federation(grid: Grid, cfg: dict) -> None:
         }),
         evaluate_fn=get_evaluate_fn(cfg),
     )
+    run_privacy_audit(cfg, result.arrays, strategy.latest_updates)
 
 
 def make_server_app(overrides=None) -> ServerApp:

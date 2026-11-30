@@ -1,0 +1,156 @@
+{
+  "_config": {
+    "hospitals": 5,
+    "seeds": 3,
+    "rounds": 5,
+    "local_epochs": 5
+  },
+  "heart": {
+    "no DP": {
+      "test_auc": {
+        "mean": 0.8416,
+        "std": 0.0204
+      },
+      "global_attack_auc": {
+        "mean": 0.6005,
+        "std": 0.0247
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.645,
+        "std": 0.0242
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.7036,
+        "std": 0.0128
+      }
+    },
+    "epsilon=8": {
+      "test_auc": {
+        "mean": 0.8001,
+        "std": 0.0482
+      },
+      "global_attack_auc": {
+        "mean": 0.5251,
+        "std": 0.016
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.5498,
+        "std": 0.0175
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.6003,
+        "std": 0.0263
+      }
+    },
+    "epsilon=3": {
+      "test_auc": {
+        "mean": 0.7201,
+        "std": 0.0458
+      },
+      "global_attack_auc": {
+        "mean": 0.534,
+        "std": 0.0431
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.5436,
+        "std": 0.0402
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.5894,
+        "std": 0.0534
+      }
+    },
+    "epsilon=1": {
+      "test_auc": {
+        "mean": 0.7082,
+        "std": 0.0589
+      },
+      "global_attack_auc": {
+        "mean": 0.5119,
+        "std": 0.0155
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.518,
+        "std": 0.0122
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.5712,
+        "std": 0.0163
+      }
+    }
+  },
+  "diabetes": {
+    "no DP": {
+      "test_auc": {
+        "mean": 0.8007,
+        "std": 0.0146
+      },
+      "global_attack_auc": {
+        "mean": 0.4974,
+        "std": 0.0063
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.5095,
+        "std": 0.0067
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.5442,
+        "std": 0.0074
+      }
+    },
+    "epsilon=8": {
+      "test_auc": {
+        "mean": 0.7335,
+        "std": 0.061
+      },
+      "global_attack_auc": {
+        "mean": 0.5029,
+        "std": 0.0102
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.5122,
+        "std": 0.0122
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.5362,
+        "std": 0.0168
+      }
+    },
+    "epsilon=3": {
+      "test_auc": {
+        "mean": 0.6527,
+        "std": 0.1183
+      },
+      "global_attack_auc": {
+        "mean": 0.5103,
+        "std": 0.0142
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.5187,
+        "std": 0.0164
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.5424,
+        "std": 0.022
+      }
+    },
+    "epsilon=1": {
+      "test_auc": {
+        "mean": 0.6372,
+        "std": 0.1505
+      },
+      "global_attack_auc": {
+        "mean": 0.511,
+        "std": 0.0078
+      },
+      "hospital_mean_attack_auc": {
+        "mean": 0.5157,
+        "std": 0.0098
+      },
+      "hospital_max_attack_auc": {
+        "mean": 0.5464,
+        "std": 0.0049
+      }
+    }
+  }
+}

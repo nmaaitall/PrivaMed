@@ -44,7 +44,8 @@ def train(msg: Message, context: Context):
             model, x_train, y_train, noise,
             seed=int(config["server-round"]) * 1000 + hospital_id,
         )
-        metrics = {"num-examples": len(x_train), "train_loss": train_loss, "noise_multiplier": noise}
+        metrics = {"num-examples": len(x_train), "train_loss": train_loss, "noise_multiplier": noise,
+                   "hospital-id": hospital_id}
     else:
         # FedProx sends "proximal-mu" in the config; plain FedAvg does not
         train_loss = local_train(
@@ -54,7 +55,7 @@ def train(msg: Message, context: Context):
             proximal_mu=float(config.get("proximal-mu", 0.0)),
             seed=int(config["server-round"]) * 1000 + hospital_id,
         )
-        metrics = {"num-examples": len(x_train), "train_loss": train_loss}
+        metrics = {"num-examples": len(x_train), "train_loss": train_loss, "hospital-id": hospital_id}
 
     metrics = MetricRecord(metrics)
     content = RecordDict({"arrays": ArrayRecord(model.get_weights()), "metrics": metrics})

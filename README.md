@@ -44,6 +44,30 @@ You choose a target **ε** (lower = stronger privacy). Each hospital calibrates 
 
 This is record-level (per-patient) privacy, which protects each patient's contribution. Secure aggregation (hiding individual hospital updates from the server) is not implemented yet.
 
+## 🕵️ Privacy Audit (Membership Inference Attack)
+
+An ε value is a guarantee on paper, so PrivaMed also **attacks its own models** (`attacks.py`). After every training run, the server runs a membership inference attack: given a patient, can it tell whether that patient was in a hospital's training data? Patients a model trained on usually get a lower loss, and the attack exploits that (Yeom et al., 2018).
+
+The attack is scored with ROC AUC: **0.50 = the attacker is guessing, 1.00 = the attacker knows exactly who was in the data**. Because the server receives every hospital's update, it attacks each hospital's update, not only the shared model.
+
+5 IID hospitals, 5 rounds, mean of 3 runs (`python experiments.py --audit`):
+
+| Dataset | Privacy | Test AUC | Attack on shared model | Attack on hospital updates (mean / worst) |
+|---|---|---|---|---|
+| Heart (~38 patients per hospital) | No DP | 0.84 | 0.60 | **0.65 / 0.70** |
+| Heart | ε = 8 | 0.80 | 0.53 | 0.55 / 0.60 |
+| Heart | ε = 3 | 0.72 | 0.53 | 0.54 / 0.59 |
+| Heart | ε = 1 | 0.71 | 0.51 | 0.52 / 0.57 |
+| Diabetes (~98 patients per hospital) | No DP | 0.80 | 0.50 | 0.51 / 0.54 |
+| Diabetes | ε = 8 | 0.73 | 0.50 | 0.51 / 0.54 |
+| Diabetes | ε = 3 | 0.65 | 0.51 | 0.52 / 0.54 |
+| Diabetes | ε = 1 | 0.64 | 0.51 | 0.52 / 0.55 |
+
+- **Small hospitals leak.** With ~38 patients each, a curious server can tell members from non-members with AUC up to 0.70 from a single hospital's update. Keeping data local is not enough on its own.
+- **DP closes most of the gap.** ε = 8 brings the attack on hospital updates from 0.65 to 0.55 while test AUC drops only from 0.84 to 0.80.
+- **Larger hospitals leak little with this model and training length**, so there DP mostly costs accuracy. The right ε depends on hospital size.
+- This is a simple attack, so these numbers are a lower bound on leakage: stronger attacks (e.g. LiRA) can extract more. The DP guarantee holds against any attack.
+
 ## 🧪 Data Pipeline
 
 All hospitals and the server share one deterministic pipeline (`data.py`):
@@ -65,7 +89,8 @@ The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, s
 - **Multi-Disease Prediction**: Instant risk assessment for diabetes and heart disease
 - **Explainable Predictions**: Every prediction shows how each value moved the risk score (Integrated Gradients), and missing values are filled with the training average instead of zero
 - **Safe Deployment**: Training from the dashboard is saved under `runs/` and never replaces the deployed prediction models
-- **Tested**: 34 pytest tests (data pipeline, privacy accounting, FedProx, explanations, API) run on every push with GitHub Actions
+- **Privacy Audit**: After every training run, a membership inference attack measures how much the shared model and each hospital's update leak, shown in the dashboard
+- **Tested**: 37 pytest tests (data pipeline, privacy accounting, attacks, FedProx, explanations, API) run on every push with GitHub Actions
 - **Medical Metrics**: Accuracy, AUC, Recall, Precision and F1 every round
 - **Input Validation**: Uploaded CSVs and prediction inputs are checked before use
 - **No Telemetry**: Flower usage telemetry is switched off
@@ -82,12 +107,13 @@ PrivaMed/
 ├── client.py               # Flower ClientApp (local training at each hospital)
 ├── data.py                 # Shared data pipeline (split, preprocessing, hospital partitions)
 ├── privacy.py              # DP-SGD training and epsilon accounting
+├── attacks.py              # Membership inference attack (privacy audit)
 ├── model.py                # Neural network definition
 ├── explain.py              # Per-prediction explanations (Integrated Gradients)
 ├── results.py              # Plot the latest training run
 ├── tests/                  # pytest suite
 ├── runs/                   # Dashboard / simulation runs (not deployed, git-ignored)
-├── experiments/            # Comparison results (results.json, comparison.png)
+├── experiments/            # Comparison + privacy audit results
 ├── diabetes_model.keras    # Deployed diabetes model
 ├── diabetes_meta.json      # Diabetes preprocessing, threshold + metrics
 ├── heart_model.keras       # Deployed heart disease model
@@ -124,6 +150,9 @@ python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0.3 --strategy fed
 
 # Full comparison: local only vs FedAvg vs FedProx vs centralized (about 30 minutes)
 python3 experiments.py --data diabetes.csv heart.csv --seeds 3
+
+# Privacy audit: membership inference attack with and without DP (about 30 minutes)
+python3 experiments.py --audit --data heart.csv diabetes.csv --seeds 3
 
 # Replace the deployed prediction model (otherwise runs are saved under runs/)
 python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0 --deploy

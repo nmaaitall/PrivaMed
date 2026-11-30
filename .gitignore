@@ -6,3 +6,4 @@ __pycache__/
 *.tmp
 training.log
 runs/
+/privacy_audit.json

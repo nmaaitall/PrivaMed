@@ -22,8 +22,10 @@ ALLOWED_HOSPITALS = {2, 3, 5, 8, 10}
 ALLOWED_ALPHAS = {0.0, 1.0, 0.3}  # 0 = IID, 1.0 = non-IID, 0.3 = very non-IID
 ALLOWED_EPSILONS = {0.0, 8.0, 3.0, 1.0}  # 0 = differential privacy off
 ALLOWED_STRATEGIES = {"fedavg", "fedprox"}
+BUILTIN_DATASETS = {"diabetes": "diabetes.csv", "heart": "heart.csv"}
 RESULTS_FILE = "training_results.json"
 HOSPITALS_FILE = "hospitals.json"
+AUDIT_FILE = "privacy_audit.json"
 LOG_FILE = "training.log"
 
 training_status = {"running": False, "finished": False, "error": None}
@@ -71,6 +73,7 @@ def run_training(file_path, num_hospitals, alpha, epsilon, strategy):
     training_status.update(running=True, finished=False, error=None)
     write_json_atomic(RESULTS_FILE, [])
     write_json_atomic(HOSPITALS_FILE, {})
+    write_json_atomic(AUDIT_FILE, {})
 
     command = [
         sys.executable, "simulate.py",
@@ -192,7 +195,10 @@ def start_training():
         return jsonify({"status": "error",
                          "error": "FedProx with differential privacy is not supported yet. Use FedAvg."}), 400
 
-    file_path = "diabetes.csv"
+    dataset = request.form.get("dataset", "diabetes")
+    if dataset not in BUILTIN_DATASETS:
+        return jsonify({"status": "error", "error": "Unknown dataset"}), 400
+    file_path = BUILTIN_DATASETS[dataset]
 
     if "file" in request.files and request.files["file"].filename != "":
         file = request.files["file"]
@@ -218,6 +224,7 @@ def status():
         "error": training_status["error"],
         "setup": read_json(HOSPITALS_FILE, {}),
         "rounds": read_json(RESULTS_FILE, []),
+        "audit": read_json(AUDIT_FILE, {}),
     })
 
 
