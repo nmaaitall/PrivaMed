@@ -1,6 +1,7 @@
 """PrivaMed central server (Flower ServerApp).
 
-Runs FedAvg or FedProx across the hospitals. After every round the global
+Runs FedAvg or FedProx across the hospitals, or a robust aggregation rule
+(median, trimmed mean, Krum) that resists malicious hospitals. After every round the global
 model is scored on two sets that no hospital trained on:
 - a validation set held by the server, used to pick the best round (highest
   validation AUC) and the decision threshold (Youden's J)
@@ -19,11 +20,12 @@ os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "3")
 
 from flwr.app import ArrayRecord, ConfigRecord, Context, MetricRecord  # noqa: E402
 from flwr.serverapp import Grid, ServerApp  # noqa: E402
-from flwr.serverapp.strategy import FedAvg, FedProx  # noqa: E402
+from flwr.serverapp.strategy import FedAvg, FedMedian, FedProx, FedTrimmedAvg, Krum  # noqa: E402
 
 from attacks import audit  # noqa: E402
 from data import RUNS_DIR, meta_path, model_path, partition_all, prepare, write_json_atomic  # noqa: E402
 from model import create_model  # noqa: E402
+from robust import TRIM_BETA  # noqa: E402
 from training import evaluate  # noqa: E402
 
 RESULTS_FILE = "training_results.json"
@@ -40,6 +42,9 @@ DEFAULTS = {
     "strategy": "fedavg",  # "fedavg" or "fedprox"
     "proximal-mu": 0.1,  # FedProx only
     "output-dir": RUNS_DIR,  # "." replaces the deployed prediction models
+    "aggregation": "mean",  # "mean", "median", "trimmed" or "krum"
+    "malicious-hospitals": 0,  # robustness experiments: number of attacking hospitals
+    "attack": "none",  # "none", "label_flip" or "sign_flip"
 }
 
 
@@ -72,6 +77,9 @@ def get_evaluate_fn(cfg):
                     "num_hospitals": cfg["num-hospitals"],
                     "alpha": cfg["alpha"],
                     "strategy": cfg["strategy"],
+                    "aggregation": cfg["aggregation"],
+                    "malicious_hospitals": int(cfg["malicious-hospitals"]),
+                    "attack": cfg["attack"],
                     "proximal_mu": cfg["proximal-mu"] if cfg["strategy"] == "fedprox" else None,
                     "target_epsilon": cfg["target-epsilon"] or None,
                     "train_size": int(len(d["y_train"])),
@@ -151,7 +159,15 @@ def run_federation(grid: Grid, cfg: dict) -> None:
         min_train_nodes=num_hospitals,
         min_available_nodes=num_hospitals,
     )
-    if cfg["strategy"] == "fedprox":
+    rule = cfg["aggregation"]
+    if rule == "median":
+        strategy = with_update_capture(FedMedian)(**common)
+    elif rule == "trimmed":
+        strategy = with_update_capture(FedTrimmedAvg)(beta=TRIM_BETA, **common)
+    elif rule == "krum":
+        num_malicious = max(1, int(cfg["malicious-hospitals"]))
+        strategy = with_update_capture(Krum)(num_malicious_nodes=num_malicious, **common)
+    elif cfg["strategy"] == "fedprox":
         strategy = with_update_capture(FedProx)(proximal_mu=float(cfg["proximal-mu"]), **common)
     else:
         strategy = with_update_capture(FedAvg)(**common)
@@ -168,6 +184,8 @@ def run_federation(grid: Grid, cfg: dict) -> None:
             "batch-size": int(cfg["batch-size"]),
             "target-epsilon": float(cfg["target-epsilon"]),
             "num-rounds": int(cfg["num-server-rounds"]),
+            "malicious-hospitals": int(cfg["malicious-hospitals"]),
+            "attack": str(cfg["attack"]),
         }),
         evaluate_fn=get_evaluate_fn(cfg),
     )

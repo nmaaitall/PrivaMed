@@ -22,6 +22,14 @@ ALLOWED_HOSPITALS = {2, 3, 5, 8, 10}
 ALLOWED_ALPHAS = {0.0, 1.0, 0.3}  # 0 = IID, 1.0 = non-IID, 0.3 = very non-IID
 ALLOWED_EPSILONS = {0.0, 8.0, 3.0, 1.0}  # 0 = differential privacy off
 ALLOWED_STRATEGIES = {"fedavg", "fedprox"}
+ALLOWED_AGGREGATIONS = {"mean", "median", "trimmed", "krum"}
+# dashboard option -> (malicious hospitals, attack)
+THREAT_SCENARIOS = {
+    "none": (0, "none"),
+    "1:label_flip": (1, "label_flip"),
+    "1:sign_flip": (1, "sign_flip"),
+    "2:sign_flip": (2, "sign_flip"),
+}
 BUILTIN_DATASETS = {"diabetes": "diabetes.csv", "heart": "heart.csv"}
 RESULTS_FILE = "training_results.json"
 HOSPITALS_FILE = "hospitals.json"
@@ -69,7 +77,7 @@ def load_artifacts(name):
     return _model_cache[name]["model"], _model_cache[name]["meta"]
 
 
-def run_training(file_path, num_hospitals, alpha, epsilon, strategy):
+def run_training(file_path, num_hospitals, alpha, epsilon, strategy, aggregation, malicious, attack):
     training_status.update(running=True, finished=False, error=None)
     write_json_atomic(RESULTS_FILE, [])
     write_json_atomic(HOSPITALS_FILE, {})
@@ -83,6 +91,9 @@ def run_training(file_path, num_hospitals, alpha, epsilon, strategy):
         "--rounds", str(NUM_ROUNDS),
         "--epsilon", str(epsilon),
         "--strategy", strategy,
+        "--aggregation", aggregation,
+        "--malicious", str(malicious),
+        "--attack", attack,
     ]
     with open(LOG_FILE, "w") as log:
         result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
@@ -186,11 +197,23 @@ def start_training():
         alpha = float(request.form.get("alpha", 1.0))
         epsilon = float(request.form.get("epsilon", 0))
         strategy = request.form.get("strategy", "fedavg")
+        aggregation = request.form.get("aggregation", "mean")
+        threat = request.form.get("threat", "none")
     except ValueError:
         return jsonify({"status": "error", "error": "Invalid training settings"}), 400
     if (num_hospitals not in ALLOWED_HOSPITALS or alpha not in ALLOWED_ALPHAS
-            or epsilon not in ALLOWED_EPSILONS or strategy not in ALLOWED_STRATEGIES):
+            or epsilon not in ALLOWED_EPSILONS or strategy not in ALLOWED_STRATEGIES
+            or aggregation not in ALLOWED_AGGREGATIONS or threat not in THREAT_SCENARIOS):
         return jsonify({"status": "error", "error": "Invalid training settings"}), 400
+    malicious, attack = THREAT_SCENARIOS[threat]
+    if aggregation != "mean" and strategy == "fedprox":
+        return jsonify({"status": "error",
+                         "error": "FedProx uses mean aggregation. Pick FedAvg with a robust aggregation."}), 400
+    if aggregation == "krum" and num_hospitals < 2 * max(1, malicious) + 3:
+        return jsonify({"status": "error",
+                         "error": f"Krum needs at least {2 * max(1, malicious) + 3} hospitals here."}), 400
+    if malicious >= num_hospitals / 2:
+        return jsonify({"status": "error", "error": "Malicious hospitals must be fewer than half."}), 400
     if epsilon > 0 and strategy == "fedprox":
         return jsonify({"status": "error",
                          "error": "FedProx with differential privacy is not supported yet. Use FedAvg."}), 400
@@ -211,7 +234,11 @@ def start_training():
         if error:
             return jsonify({"status": "error", "error": error}), 400
 
-    thread = threading.Thread(target=run_training, args=(file_path, num_hospitals, alpha, epsilon, strategy), daemon=True)
+    thread = threading.Thread(
+        target=run_training,
+        args=(file_path, num_hospitals, alpha, epsilon, strategy, aggregation, malicious, attack),
+        daemon=True,
+    )
     thread.start()
     return jsonify({"status": "started"})
 

@@ -50,6 +50,8 @@
         .badge.idle { background: #334155; color: #94a3b8; }
         .badge.training { background: #0c4a6e; color: #38bdf8; }
         .badge.done { background: #064e3b; color: #34d399; }
+        .badge.bad { background: #450a0a; color: #f87171; margin-left: 4px; }
+        .hospital.malicious { border-color: #f87171; }
         .empty { color: #475569; font-size: 14px; grid-column: 1 / -1; }
         .btn { background: #38bdf8; color: #0f172a; border: none; padding: 14px 32px; border-radius: 8px; font-size: 15px; font-weight: bold; cursor: pointer; }
         .btn:hover { background: #7dd3fc; }
@@ -148,6 +150,26 @@
                     <option value="fedprox">FedProx (μ = 0.1)</option>
                 </select>
                 <div class="help">FedProx keeps each hospital's local training close to the global model, which helps when hospitals see very different patients.</div>
+            </div>
+            <div>
+                <h3>MALICIOUS HOSPITALS</h3>
+                <select id="threatSelect">
+                    <option value="none" selected>None (all hospitals honest)</option>
+                    <option value="1:label_flip">1 hospital flips diagnoses</option>
+                    <option value="1:sign_flip">1 hospital poisons its updates</option>
+                    <option value="2:sign_flip">2 hospitals poison their updates</option>
+                </select>
+                <div class="help">Simulate an attack: a hospital trains on flipped labels, or sends reversed, amplified updates to sabotage the shared model.</div>
+            </div>
+            <div>
+                <h3>SERVER AGGREGATION</h3>
+                <select id="aggregationSelect">
+                    <option value="mean" selected>Weighted mean (FedAvg)</option>
+                    <option value="median">Coordinate-wise median</option>
+                    <option value="trimmed">Trimmed mean (20%)</option>
+                    <option value="krum">Krum</option>
+                </select>
+                <div class="help">Robust rules ignore outlying updates, so one bad hospital cannot drag the shared model.</div>
             </div>
             <div>
                 <h3>PATIENT PRIVACY</h3>
@@ -267,6 +289,8 @@
             formData.append('alpha', document.getElementById('alphaSelect').value);
             formData.append('epsilon', document.getElementById('epsilonSelect').value);
             formData.append('strategy', document.getElementById('strategySelect').value);
+            formData.append('threat', document.getElementById('threatSelect').value);
+            formData.append('aggregation', document.getElementById('aggregationSelect').value);
 
             setButton(true);
             fetch('/start_training', { method: 'POST', body: formData })
@@ -364,7 +388,7 @@
             grid.innerHTML = '';
             setup.hospitals.forEach(h => {
                 const card = document.createElement('div');
-                card.className = 'hospital';
+                card.className = 'hospital' + (h.malicious ? ' malicious' : '');
                 const positive = Math.round(h.positive_rate * 100);
                 card.innerHTML = `
                     <h3>Hospital ${String.fromCharCode(65 + h.hospital)}</h3>
@@ -373,7 +397,7 @@
                     <div class="bar-label">${positive}% positive cases</div>
                     ${h.noise_multiplier !== undefined ? `<div class="dp">DP noise σ = ${h.noise_multiplier}</div>` : ''}
                     ${leakLine(audit, h.hospital)}
-                    <span class="badge ${badge[0]}">${badge[1]}</span>`;
+                    <span class="badge ${badge[0]}">${badge[1]}</span>${h.malicious ? '<span class="badge bad">Malicious</span>' : ''}`;
                 grid.appendChild(card);
             });
         }

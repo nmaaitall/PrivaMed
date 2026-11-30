@@ -80,6 +80,37 @@ All hospitals and the server share one deterministic pipeline (`data.py`):
 
 The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, so the prediction page transforms user input exactly the way the model was trained.
 
+## 🛡️ Malicious Hospitals (Byzantine Robustness)
+
+Federated learning trusts every hospital to send an honest update. PrivaMed simulates hospitals that do not (`robust.py`):
+
+- **Label flipping**: a hospital trains on flipped diagnoses (sick ↔ healthy), like corrupted or deliberately poisoned records
+- **Model poisoning**: a hospital sends its update reversed and amplified (×5) to sabotage the shared model
+
+and compares FedAvg's weighted mean with three robust aggregation rules from Flower: **coordinate-wise median**, **trimmed mean** (20% cut from each side) and **Krum** (picks the update closest to the others).
+
+5 hospitals, 5 rounds, test AUC, mean of 3 runs (`python experiments.py --robust`):
+
+| Dataset | Scenario | FedAvg (mean) | Median | Trimmed mean | Krum |
+|---|---|---|---|---|---|
+| Diabetes | No attack | 0.80 | 0.80 | 0.81 | 0.80 |
+| Diabetes | 1 hospital flips labels | 0.79 | 0.81 | 0.79 | 0.79 |
+| Diabetes | 1 hospital poisons updates | **0.39** | 0.80 | 0.79 | 0.81 |
+| Diabetes | 2 hospitals poison updates | **0.25** | 0.78 | **0.31** | 0.77 |
+| Diabetes | Very different hospitals (α=0.3), no attack | 0.81 | 0.81 | 0.80 | **0.60** |
+| Heart | No attack | 0.89 | 0.87 | 0.85 | 0.84 |
+| Heart | 1 hospital flips labels | 0.84 | 0.84 | 0.84 | 0.83 |
+| Heart | 1 hospital poisons updates | **0.26** | 0.86 | 0.81 | 0.82 |
+| Heart | 2 hospitals poison updates | **0.15** | 0.81 | **0.17** | 0.84 |
+| Heart | Very different hospitals (α=0.3), no attack | 0.87 | 0.84 | 0.81 | **0.77** |
+
+- **One poisoning hospital breaks FedAvg**: AUC falls below 0.5, so the shared model learns the opposite of the truth.
+- **Robust rules hold**, but each has a limit: a 20% trimmed mean cuts only one update per side, so two attackers break it too.
+- **Robustness is not free**: when honest hospitals are very different, Krum keeps only one hospital's update and loses up to 0.21 AUC. The median is the best balance here.
+- Label flipping by one of five hospitals barely hurts any rule: 20% wrong labels is diluted by the other 80%.
+
+Models trained with malicious hospitals are never deployed (`simulate.py` refuses `--deploy` with `--malicious`).
+
 ## 📊 Features
 
 - **Federated Training Dashboard**: Real-time visualization of distributed training
@@ -89,8 +120,9 @@ The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, s
 - **Multi-Disease Prediction**: Instant risk assessment for diabetes and heart disease
 - **Explainable Predictions**: Every prediction shows how each value moved the risk score (Integrated Gradients), and missing values are filled with the training average instead of zero
 - **Safe Deployment**: Training from the dashboard is saved under `runs/` and never replaces the deployed prediction models
+- **Malicious Hospital Simulation**: Label flipping or model poisoning, defended by median, trimmed mean or Krum aggregation
 - **Privacy Audit**: After every training run, a membership inference attack measures how much the shared model and each hospital's update leak, shown in the dashboard
-- **Tested**: 37 pytest tests (data pipeline, privacy accounting, attacks, FedProx, explanations, API) run on every push with GitHub Actions
+- **Tested**: 49 pytest tests (data pipeline, privacy accounting, attacks, robust aggregation, FedProx, explanations, API) run on every push with GitHub Actions
 - **Medical Metrics**: Accuracy, AUC, Recall, Precision and F1 every round
 - **Input Validation**: Uploaded CSVs and prediction inputs are checked before use
 - **No Telemetry**: Flower usage telemetry is switched off
@@ -108,6 +140,7 @@ PrivaMed/
 ├── data.py                 # Shared data pipeline (split, preprocessing, hospital partitions)
 ├── privacy.py              # DP-SGD training and epsilon accounting
 ├── attacks.py              # Membership inference attack (privacy audit)
+├── robust.py               # Malicious hospitals + robust aggregation rules
 ├── model.py                # Neural network definition
 ├── explain.py              # Per-prediction explanations (Integrated Gradients)
 ├── results.py              # Plot the latest training run
@@ -153,6 +186,12 @@ python3 experiments.py --data diabetes.csv heart.csv --seeds 3
 
 # Privacy audit: membership inference attack with and without DP (about 30 minutes)
 python3 experiments.py --audit --data heart.csv diabetes.csv --seeds 3
+
+# One hospital poisons its updates; the server uses the median
+python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0 --malicious 1 --attack sign_flip --aggregation median
+
+# Robustness comparison: malicious hospitals vs aggregation rules (about 30 minutes)
+python3 experiments.py --robust --data diabetes.csv heart.csv --seeds 3
 
 # Replace the deployed prediction model (otherwise runs are saved under runs/)
 python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0 --deploy

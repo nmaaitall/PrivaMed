@@ -14,6 +14,9 @@ Example:
 
 --epsilon 0  no differential privacy
 --epsilon 3  every patient gets a (3, 1e-5) differential privacy guarantee
+
+--malicious 1 --attack sign_flip --aggregation median
+             one hospital poisons its updates; the server uses the median
 """
 
 import argparse
@@ -33,6 +36,7 @@ from flwr.simulation import run_simulation  # noqa: E402
 from client import app as client_app  # noqa: E402
 from data import DEPLOYED_DIR, RUNS_DIR, hospital_stats, write_json_atomic  # noqa: E402
 from privacy import DELTA, noise_for_target_epsilon  # noqa: E402
+from robust import AGGREGATIONS, ATTACKS  # noqa: E402
 from server import RESULTS_FILE, make_server_app  # noqa: E402
 
 HOSPITALS_FILE = "hospitals.json"
@@ -49,6 +53,11 @@ def main():
                         help="target differential privacy epsilon per patient (0 = off)")
     parser.add_argument("--strategy", choices=["fedavg", "fedprox"], default="fedavg")
     parser.add_argument("--mu", type=float, default=0.1, help="FedProx proximal term strength")
+    parser.add_argument("--aggregation", choices=list(AGGREGATIONS), default="mean",
+                        help="how the server combines updates (mean = FedAvg)")
+    parser.add_argument("--malicious", type=int, default=0, help="number of malicious hospitals")
+    parser.add_argument("--attack", choices=list(ATTACKS), default="none",
+                        help="what the malicious hospitals do")
     parser.add_argument("--deploy", action="store_true",
                         help="replace the deployed prediction model with this run's best model")
     args = parser.parse_args()
@@ -59,9 +68,21 @@ def main():
         sys.exit("--epsilon must be 0 (off) or positive")
     if args.epsilon > 0 and args.strategy == "fedprox":
         sys.exit("FedProx with differential privacy is not supported yet: use FedAvg with --epsilon")
+    if args.aggregation != "mean" and args.strategy == "fedprox":
+        sys.exit("FedProx uses mean aggregation: use --strategy fedavg with a robust --aggregation")
+    if not 0 <= args.malicious < args.hospitals / 2:
+        sys.exit("--malicious must be less than half of the hospitals")
+    if (args.malicious > 0) != (args.attack != "none"):
+        sys.exit("use --malicious together with --attack (label_flip or sign_flip)")
+    if args.aggregation == "krum" and args.hospitals < 2 * max(1, args.malicious) + 3:
+        sys.exit("Krum needs at least 2 x malicious + 3 hospitals")
+    if args.deploy and args.malicious > 0:
+        sys.exit("refusing to deploy a model trained with malicious hospitals")
 
     data_path = os.path.abspath(args.data)
     hospitals = hospital_stats(data_path, args.hospitals, args.alpha)
+    for h in hospitals:
+        h["malicious"] = h["hospital"] < args.malicious
     if args.epsilon > 0:
         for h in hospitals:
             h["noise_multiplier"] = round(
@@ -73,6 +94,8 @@ def main():
             "num_hospitals": args.hospitals,
             "alpha": args.alpha,
             "strategy": args.strategy,
+            "aggregation": args.aggregation,
+            "attack": args.attack if args.malicious else None,
             "target_epsilon": args.epsilon or None,
             "delta": DELTA if args.epsilon > 0 else None,
             "hospitals": hospitals,
@@ -88,6 +111,9 @@ def main():
         "target-epsilon": args.epsilon,
         "strategy": args.strategy,
         "proximal-mu": args.mu,
+        "aggregation": args.aggregation,
+        "malicious-hospitals": args.malicious,
+        "attack": args.attack,
         "output-dir": DEPLOYED_DIR if args.deploy else RUNS_DIR,
     })
 

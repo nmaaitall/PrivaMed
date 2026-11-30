@@ -18,6 +18,9 @@ Example:
 
 Privacy audit (membership inference attack with and without DP):
     python experiments.py --audit --data diabetes.csv heart.csv --seeds 3
+
+Robustness (malicious hospitals vs aggregation rules):
+    python experiments.py --robust --data diabetes.csv heart.csv --seeds 3
 """
 
 import argparse
@@ -35,6 +38,7 @@ import numpy as np  # noqa: E402
 import tensorflow as tf  # noqa: E402
 
 import privacy  # noqa: E402
+import robust  # noqa: E402
 from attacks import audit  # noqa: E402
 from data import partition_all, prepare  # noqa: E402
 from model import create_model  # noqa: E402
@@ -186,6 +190,78 @@ def run_privacy_audit(args):
     print(f"Saved {path}")
 
 
+# name -> (alpha, malicious hospitals, attack)
+ROBUST_SCENARIOS = {
+    "no attack": (0.0, 0, "none"),
+    "1 label flipping": (0.0, 1, "label_flip"),
+    "1 model poisoning": (0.0, 1, "sign_flip"),
+    "2 model poisoning": (0.0, 2, "sign_flip"),
+    "non-IID α=0.3, no attack": (0.3, 0, "none"),
+}
+
+
+def run_robust_fedavg(d, parts, seed, rule, num_malicious, attack):
+    """FedAvg-style training where the first `num_malicious` hospitals attack."""
+    fresh_session()
+    tf.random.set_seed(seed)
+    shape = d["X_train"].shape[1]
+    global_model = create_model(shape)
+    sizes = [len(idx) for idx in parts]
+    # one model per hospital, reused every round (avoids recompiling Keras models)
+    hospital_models = [create_model(shape) for _ in parts]
+    for r in range(ROUNDS):
+        global_weights = global_model.get_weights()
+        updates = []
+        for k, idx in enumerate(parts):
+            bad = k < num_malicious
+            local = hospital_models[k]
+            local.set_weights(global_weights)
+            for var in local.optimizer.variables:  # fresh optimizer state, like a Flower client
+                if not var.path.endswith("learning_rate"):
+                    var.assign(tf.zeros_like(var))
+            y = robust.poison_labels(d["y_train"][idx], attack) if bad else d["y_train"][idx]
+            local_train(local, d["X_train"][idx], y, LOCAL_EPOCHS, BATCH_SIZE,
+                        seed=seed * 10000 + r * 100 + k)
+            weights = local.get_weights()
+            updates.append(robust.poison_update(global_weights, weights, attack) if bad else weights)
+        global_model.set_weights(robust.aggregate(updates, sizes, rule, num_malicious=max(1, num_malicious)))
+    return evaluate(global_model, d)["auc"]
+
+
+def run_robustness(args):
+    os.makedirs(OUT_DIR, exist_ok=True)
+    path = os.path.join(OUT_DIR, "robustness.json")
+    config = {"hospitals": args.hospitals, "seeds": args.seeds, "rounds": ROUNDS,
+              "local_epochs": LOCAL_EPOCHS, "sign_flip_scale": robust.SIGN_FLIP_SCALE,
+              "trim_beta": robust.TRIM_BETA}
+    results = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            results = json.load(f)
+    if results.get("_config") != config:
+        results = {}
+    results["_config"] = config
+    for file_path in args.data:
+        d = prepare(file_path)
+        results.setdefault(d["name"], {})
+        for scenario, (alpha, num_malicious, attack) in ROBUST_SCENARIOS.items():
+            if scenario in results[d["name"]]:
+                print(f"{d['name']} | {scenario} | already done, skipping", flush=True)
+                continue
+            parts = partition_all(d["y_train"], args.hospitals, alpha)
+            row = {}
+            for rule in robust.AGGREGATIONS:
+                aucs = [run_robust_fedavg(d, parts, seed, rule, num_malicious, attack)
+                        for seed in range(1, args.seeds + 1)]
+                row[rule] = {"mean": round(float(np.mean(aucs)), 4), "std": round(float(np.std(aucs)), 4)}
+            results[d["name"]][scenario] = row
+            print(f"{d['name']} | {scenario} | test AUC: "
+                  + ", ".join(f"{r} {row[r]['mean']:.3f}" for r in robust.AGGREGATIONS), flush=True)
+            with open(path, "w") as f:
+                json.dump(results, f, indent=2)
+    print(f"Saved {path}")
+
+
 def plot(results, path):
     datasets = list(results)
     fig, axes = plt.subplots(1, len(datasets), figsize=(7 * len(datasets), 5), squeeze=False)
@@ -218,10 +294,15 @@ def main():
     parser.add_argument("--mu", type=float, default=0.1, help="FedProx proximal term strength")
     parser.add_argument("--audit", action="store_true",
                         help="run the membership inference privacy audit instead of the comparison")
+    parser.add_argument("--robust", action="store_true",
+                        help="run the malicious-hospital robustness comparison instead")
     args = parser.parse_args()
 
     if args.audit:
         run_privacy_audit(args)
+        return
+    if args.robust:
+        run_robustness(args)
         return
 
     os.makedirs(OUT_DIR, exist_ok=True)

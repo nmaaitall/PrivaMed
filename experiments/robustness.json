@@ -1,0 +1,194 @@
+{
+  "_config": {
+    "hospitals": 5,
+    "seeds": 3,
+    "rounds": 5,
+    "local_epochs": 5,
+    "sign_flip_scale": 5.0,
+    "trim_beta": 0.2
+  },
+  "diabetes": {
+    "no attack": {
+      "mean": {
+        "mean": 0.8043,
+        "std": 0.0069
+      },
+      "median": {
+        "mean": 0.8006,
+        "std": 0.0062
+      },
+      "trimmed": {
+        "mean": 0.8084,
+        "std": 0.0083
+      },
+      "krum": {
+        "mean": 0.7998,
+        "std": 0.0133
+      }
+    },
+    "1 label flipping": {
+      "mean": {
+        "mean": 0.7887,
+        "std": 0.009
+      },
+      "median": {
+        "mean": 0.8071,
+        "std": 0.0042
+      },
+      "trimmed": {
+        "mean": 0.7921,
+        "std": 0.0083
+      },
+      "krum": {
+        "mean": 0.7892,
+        "std": 0.0215
+      }
+    },
+    "1 model poisoning": {
+      "mean": {
+        "mean": 0.3938,
+        "std": 0.0966
+      },
+      "median": {
+        "mean": 0.7953,
+        "std": 0.0061
+      },
+      "trimmed": {
+        "mean": 0.7883,
+        "std": 0.0044
+      },
+      "krum": {
+        "mean": 0.8058,
+        "std": 0.0135
+      }
+    },
+    "2 model poisoning": {
+      "mean": {
+        "mean": 0.2464,
+        "std": 0.0108
+      },
+      "median": {
+        "mean": 0.7842,
+        "std": 0.0063
+      },
+      "trimmed": {
+        "mean": 0.3097,
+        "std": 0.0668
+      },
+      "krum": {
+        "mean": 0.7745,
+        "std": 0.0226
+      }
+    },
+    "non-IID \u03b1=0.3, no attack": {
+      "mean": {
+        "mean": 0.8111,
+        "std": 0.0164
+      },
+      "median": {
+        "mean": 0.8096,
+        "std": 0.0111
+      },
+      "trimmed": {
+        "mean": 0.7953,
+        "std": 0.0248
+      },
+      "krum": {
+        "mean": 0.5983,
+        "std": 0.0538
+      }
+    }
+  },
+  "heart": {
+    "no attack": {
+      "mean": {
+        "mean": 0.8853,
+        "std": 0.0185
+      },
+      "median": {
+        "mean": 0.8651,
+        "std": 0.0257
+      },
+      "trimmed": {
+        "mean": 0.8503,
+        "std": 0.0164
+      },
+      "krum": {
+        "mean": 0.8438,
+        "std": 0.0083
+      }
+    },
+    "1 label flipping": {
+      "mean": {
+        "mean": 0.8373,
+        "std": 0.0222
+      },
+      "median": {
+        "mean": 0.8355,
+        "std": 0.0075
+      },
+      "trimmed": {
+        "mean": 0.842,
+        "std": 0.022
+      },
+      "krum": {
+        "mean": 0.8341,
+        "std": 0.0094
+      }
+    },
+    "1 model poisoning": {
+      "mean": {
+        "mean": 0.2601,
+        "std": 0.0609
+      },
+      "median": {
+        "mean": 0.8567,
+        "std": 0.0087
+      },
+      "trimmed": {
+        "mean": 0.8106,
+        "std": 0.004
+      },
+      "krum": {
+        "mean": 0.8229,
+        "std": 0.0358
+      }
+    },
+    "2 model poisoning": {
+      "mean": {
+        "mean": 0.1472,
+        "std": 0.0194
+      },
+      "median": {
+        "mean": 0.8055,
+        "std": 0.0528
+      },
+      "trimmed": {
+        "mean": 0.1703,
+        "std": 0.0137
+      },
+      "krum": {
+        "mean": 0.842,
+        "std": 0.0217
+      }
+    },
+    "non-IID \u03b1=0.3, no attack": {
+      "mean": {
+        "mean": 0.8716,
+        "std": 0.009
+      },
+      "median": {
+        "mean": 0.8388,
+        "std": 0.0069
+      },
+      "trimmed": {
+        "mean": 0.8063,
+        "std": 0.0407
+      },
+      "krum": {
+        "mean": 0.7698,
+        "std": 0.0667
+      }
+    }
+  }
+}

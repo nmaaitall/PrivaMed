@@ -6,6 +6,8 @@ the hospital. With differential privacy on, the hospital trains with DP-SGD
 so the weights it sends reveal provably little about any single patient.
 With FedProx, a proximal term keeps local training close to the global model,
 which helps when hospitals see very different patients.
+For robustness experiments, the first "malicious-hospitals" hospitals act
+maliciously (label flipping or model poisoning, see robust.py).
 """
 
 import os
@@ -18,6 +20,7 @@ from flwr.clientapp import ClientApp  # noqa: E402
 from data import load_client_data  # noqa: E402
 from model import create_model  # noqa: E402
 from privacy import dp_train, noise_for_target_epsilon  # noqa: E402
+from robust import poison_labels, poison_update  # noqa: E402
 from training import local_train  # noqa: E402
 
 app = ClientApp()
@@ -33,8 +36,14 @@ def train(msg: Message, context: Context):
         config["data-path"], hospital_id, num_hospitals, float(config["alpha"])
     )
 
+    global_weights = msg.content["arrays"].to_numpy_ndarrays()
     model = create_model(input_shape=x_train.shape[1])
-    model.set_weights(msg.content["arrays"].to_numpy_ndarrays())
+    model.set_weights(global_weights)
+
+    attack = str(config.get("attack", "none"))
+    malicious = hospital_id < int(config.get("malicious-hospitals", 0)) and attack != "none"
+    if malicious:
+        y_train = poison_labels(y_train, attack)
 
     target_epsilon = float(config["target-epsilon"])
     if target_epsilon > 0:
@@ -57,6 +66,11 @@ def train(msg: Message, context: Context):
         )
         metrics = {"num-examples": len(x_train), "train_loss": train_loss, "hospital-id": hospital_id}
 
+    weights = model.get_weights()
+    if malicious:
+        weights = poison_update(global_weights, weights, attack)
+    metrics["malicious"] = int(malicious)
+
     metrics = MetricRecord(metrics)
-    content = RecordDict({"arrays": ArrayRecord(model.get_weights()), "metrics": metrics})
+    content = RecordDict({"arrays": ArrayRecord(weights), "metrics": metrics})
     return Message(content=content, reply_to=msg)
