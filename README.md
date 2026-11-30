@@ -302,4 +302,8 @@ The DP table was measured before the validation split was added, so its AUC valu
 
 ---
 
-© 2026 Nour Maaita. All rights reserved.
+## License
+
+Released under the [MIT License](LICENSE). © 2026 Nour Maaita.
+
+PrivaMed is a research demo, not a medical device. Its predictions are not a diagnosis or medical advice.
