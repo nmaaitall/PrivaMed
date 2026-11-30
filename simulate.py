@@ -9,6 +9,9 @@ Example:
 
 --strategy fedprox --mu 0.1   FedProx instead of FedAvg
 
+--deploy     save the best model as the deployed prediction model
+             (default: save it under runs/ and leave the deployed model alone)
+
 --epsilon 0  no differential privacy
 --epsilon 3  every patient gets a (3, 1e-5) differential privacy guarantee
 """
@@ -28,7 +31,7 @@ os.environ["PYTHONPATH"] = BASE_DIR + os.pathsep + os.environ.get("PYTHONPATH", 
 from flwr.simulation import run_simulation  # noqa: E402
 
 from client import app as client_app  # noqa: E402
-from data import hospital_stats, write_json_atomic  # noqa: E402
+from data import DEPLOYED_DIR, RUNS_DIR, hospital_stats, write_json_atomic  # noqa: E402
 from privacy import DELTA, noise_for_target_epsilon  # noqa: E402
 from server import RESULTS_FILE, make_server_app  # noqa: E402
 
@@ -46,6 +49,8 @@ def main():
                         help="target differential privacy epsilon per patient (0 = off)")
     parser.add_argument("--strategy", choices=["fedavg", "fedprox"], default="fedavg")
     parser.add_argument("--mu", type=float, default=0.1, help="FedProx proximal term strength")
+    parser.add_argument("--deploy", action="store_true",
+                        help="replace the deployed prediction model with this run's best model")
     args = parser.parse_args()
 
     if not 2 <= args.hospitals <= 10:
@@ -83,6 +88,7 @@ def main():
         "target-epsilon": args.epsilon,
         "strategy": args.strategy,
         "proximal-mu": args.mu,
+        "output-dir": DEPLOYED_DIR if args.deploy else RUNS_DIR,
     })
 
     run_simulation(
@@ -103,6 +109,8 @@ def main():
     privacy = f", epsilon <= {args.epsilon}" if args.epsilon > 0 else ""
     print(f"Training finished: {args.strategy}, {args.rounds} rounds with "
           f"{args.hospitals} hospitals{privacy}")
+    print("Saved as the deployed prediction model" if args.deploy
+          else f"Saved under {RUNS_DIR}/ (deployed prediction model unchanged)")
 
 
 if __name__ == "__main__":

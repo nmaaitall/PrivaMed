@@ -31,6 +31,21 @@
         .result .risk.low { color: #34d399; }
         .result .prob { color: #94a3b8; font-size: 15px; }
         .result .disclaimer { color: #64748b; font-size: 12px; margin-top: 14px; }
+        .explain { margin-top: 24px; text-align: left; border-top: 1px solid #334155; padding-top: 20px; }
+        .explain h3 { font-size: 15px; margin-bottom: 4px; }
+        .explain .sub { color: #64748b; font-size: 12px; margin-bottom: 14px; }
+        .contrib { display: grid; grid-template-columns: 170px 1fr 70px; align-items: center; gap: 10px; font-size: 13px; margin-bottom: 8px; }
+        .contrib .name { color: #cbd5e1; }
+        .contrib .name span { color: #64748b; font-size: 12px; }
+        .contrib .track { position: relative; height: 10px; background: #0f172a; border-radius: 5px; }
+        .contrib .track .mid { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: #475569; }
+        .contrib .fill { position: absolute; top: 0; bottom: 0; border-radius: 5px; }
+        .contrib .fill.up { left: 50%; background: #f87171; }
+        .contrib .fill.down { right: 50%; background: #34d399; }
+        .contrib .val { text-align: right; font-variant-numeric: tabular-nums; }
+        .contrib .val.up { color: #f87171; }
+        .contrib .val.down { color: #34d399; }
+        .model-info { color: #64748b; font-size: 12px; margin-top: 16px; }
         .result .confidence { font-size: 18px; margin-top: 8px; }
         .coming-soon { background: #1e293b; border-radius: 12px; padding: 60px 30px; border: 1px solid #334155; text-align: center; display: none; }
         .coming-soon h3 { font-size: 24px; color: #94a3b8; margin-bottom: 12px; }
@@ -170,6 +185,8 @@
             <div class="risk" id="riskLabel"></div>
             <div class="confidence" id="confidenceLabel"></div>
             <div class="prob" id="probLabel"></div>
+            <div class="explain" id="explain"></div>
+            <div class="model-info" id="modelInfo"></div>
             <div class="disclaimer">Research demo only. This is not a medical diagnosis or medical advice.</div>
         </div>
     </div>
@@ -199,34 +216,54 @@
             }
         }
 
+        function renderExplanation(exp) {
+            const box = document.getElementById("explain");
+            if (!exp) { box.innerHTML = ""; return; }
+            const items = exp.contributions.slice(0, 6);
+            const maxAbs = Math.max(1, ...items.map(c => Math.abs(c.contribution)));
+            let html = `<h3>Why this score?</h3>
+                <div class="sub">How each value moved the risk score compared with an average patient (${exp.baseline_score}%). Computed with Integrated Gradients; contributions add up to the difference.</div>`;
+            items.forEach(c => {
+                const up = c.contribution >= 0;
+                const width = Math.abs(c.contribution) / maxAbs * 50;
+                const value = c.value === null ? 'not given' : c.value;
+                html += `<div class="contrib">
+                    <div class="name">${c.feature} <span>(${value})</span></div>
+                    <div class="track"><div class="mid"></div><div class="fill ${up ? 'up' : 'down'}" style="width:${width}%"></div></div>
+                    <div class="val ${up ? 'up' : 'down'}">${up ? '+' : ''}${c.contribution}</div>
+                </div>`;
+            });
+            box.innerHTML = html;
+        }
+
         function predict() {
             const diagnosisType = document.getElementById("diagnosisType").value;
             const data = new FormData();
             data.append("diagnosis_type", diagnosisType);
 
             if (diagnosisType === "diabetes") {
-                data.append("pregnancies", document.getElementById("pregnancies").value || 0);
-                data.append("glucose", document.getElementById("glucose").value || 0);
-                data.append("blood_pressure", document.getElementById("blood_pressure").value || 0);
-                data.append("skin_thickness", document.getElementById("skin_thickness").value || 0);
-                data.append("insulin", document.getElementById("insulin").value || 0);
-                data.append("bmi", document.getElementById("bmi").value || 0);
-                data.append("diabetes_pedigree", document.getElementById("diabetes_pedigree").value || 0);
-                data.append("age", document.getElementById("d_age").value || 0);
+                data.append("pregnancies", document.getElementById("pregnancies").value);
+                data.append("glucose", document.getElementById("glucose").value);
+                data.append("blood_pressure", document.getElementById("blood_pressure").value);
+                data.append("skin_thickness", document.getElementById("skin_thickness").value);
+                data.append("insulin", document.getElementById("insulin").value);
+                data.append("bmi", document.getElementById("bmi").value);
+                data.append("diabetes_pedigree", document.getElementById("diabetes_pedigree").value);
+                data.append("age", document.getElementById("d_age").value);
             } else if (diagnosisType === "heart") {
-                data.append("age", document.getElementById("h_age").value || 0);
-                data.append("sex", document.getElementById("sex").value || 0);
-                data.append("cp", document.getElementById("cp").value || 0);
-                data.append("trestbps", document.getElementById("trestbps").value || 0);
-                data.append("chol", document.getElementById("chol").value || 0);
-                data.append("fbs", document.getElementById("fbs").value || 0);
-                data.append("restecg", document.getElementById("restecg").value || 0);
-                data.append("thalach", document.getElementById("thalach").value || 0);
-                data.append("exang", document.getElementById("exang").value || 0);
-                data.append("oldpeak", document.getElementById("oldpeak").value || 0);
-                data.append("slope", document.getElementById("slope").value || 0);
-                data.append("ca", document.getElementById("ca").value || 0);
-                data.append("thal", document.getElementById("thal").value || 0);
+                data.append("age", document.getElementById("h_age").value);
+                data.append("sex", document.getElementById("sex").value);
+                data.append("cp", document.getElementById("cp").value);
+                data.append("trestbps", document.getElementById("trestbps").value);
+                data.append("chol", document.getElementById("chol").value);
+                data.append("fbs", document.getElementById("fbs").value);
+                data.append("restecg", document.getElementById("restecg").value);
+                data.append("thalach", document.getElementById("thalach").value);
+                data.append("exang", document.getElementById("exang").value);
+                data.append("oldpeak", document.getElementById("oldpeak").value);
+                data.append("slope", document.getElementById("slope").value);
+                data.append("ca", document.getElementById("ca").value);
+                data.append("thal", document.getElementById("thal").value);
             }
 
             fetch("/predict_result", { method: "POST", body: data })
@@ -242,6 +279,8 @@
                         riskLabel.className = "risk";
                         confidenceLabel.textContent = "";
                         probLabel.textContent = "";
+                        document.getElementById("explain").innerHTML = "";
+                        document.getElementById("modelInfo").textContent = "";
                         result.style.display = "block";
                         return;
                     }
@@ -249,6 +288,13 @@
                     riskLabel.className = "risk " + (res.risk === "High Risk" ? "high" : "low");
                     confidenceLabel.textContent = res.disease + " risk score: " + res.probability + "%";
                     probLabel.textContent = "High risk from " + res.threshold + "% (threshold chosen on validation data to balance sensitivity and specificity)";
+                    renderExplanation(res.explanation);
+                    const m = res.model_metrics || {}, info = res.model_info || {};
+                    const parts = [];
+                    if (info.hospitals) parts.push(`Federated model trained across ${info.hospitals} hospitals (${(info.strategy || 'fedavg') === 'fedprox' ? 'FedProx' : 'FedAvg'})`);
+                    if (info.target_epsilon) parts.push(`differential privacy ε ≤ ${info.target_epsilon}`);
+                    if (m.auc !== undefined) parts.push(`test AUC ${m.auc.toFixed(2)}, recall ${(m.recall * 100).toFixed(0)}%`);
+                    document.getElementById("modelInfo").textContent = parts.join(' · ');
                     result.style.display = "block";
                 });
         }

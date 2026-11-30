@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+.idea
+.DS_Store
+__pycache__
+*.pyc
+*.tmp
+runs
+tests
+training.log
+experiments.py

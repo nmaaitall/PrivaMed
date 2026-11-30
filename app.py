@@ -10,6 +10,7 @@ from flask import Flask, jsonify, render_template, request
 from werkzeug.utils import secure_filename
 
 from data import meta_path, model_path, transform, validate_csv, write_json_atomic
+from explain import explain
 
 app = Flask(__name__)
 app.config["UPLOAD_FOLDER"] = "uploads"
@@ -128,7 +129,11 @@ def predict_result():
         return jsonify({"error": "Invalid diagnosis type"}), 400
 
     try:
-        features = [float(request.form.get(field, 0) or 0) for field in spec["fields"]]
+        # empty fields are missing values (None), not zeros
+        features = [
+            None if str(request.form.get(field, "")).strip() == "" else float(request.form[field])
+            for field in spec["fields"]
+        ]
     except ValueError:
         return jsonify({"error": "All inputs must be numbers"}), 400
 
@@ -141,7 +146,10 @@ def predict_result():
     if model is None:
         return jsonify({"error": f"No trained {spec['disease']} model yet. Train it first."}), 503
 
-    X = transform(np.array([features]), meta["preprocessing"])
+    prep = meta["preprocessing"]
+    # fill missing values with the training average, so they don't move the score
+    filled = [prep["mean"][i] if v is None else v for i, v in enumerate(features)]
+    X = transform(np.array([filled]), prep)
     prediction = float(model.predict(X, verbose=0)[0][0])
 
     # threshold chosen on the validation set during training (Youden's J)
@@ -156,6 +164,12 @@ def predict_result():
         "threshold": round(threshold * 100, 1),
         "disease": spec["disease"],
         "model_metrics": meta.get("metrics", {}),
+        "model_info": {
+            "strategy": meta.get("strategy", "fedavg"),
+            "hospitals": meta.get("num_hospitals"),
+            "target_epsilon": meta.get("target_epsilon"),
+        },
+        "explanation": explain(model, X[0], features, prep),
     })
 
 

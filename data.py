@@ -51,12 +51,18 @@ def dataset_name(file_path):
     return stem
 
 
-def model_path(name):
-    return f"{name}_model.keras"
+# Deployed models (used by the prediction page) live in the project root.
+# Training started from the dashboard is saved under runs/ and never replaces them.
+DEPLOYED_DIR = "."
+RUNS_DIR = "runs"
 
 
-def meta_path(name):
-    return f"{name}_meta.json"
+def model_path(name, folder=DEPLOYED_DIR):
+    return os.path.join(folder, f"{name}_model.keras")
+
+
+def meta_path(name, folder=DEPLOYED_DIR):
+    return os.path.join(folder, f"{name}_meta.json")
 
 
 def write_json_atomic(path, obj, **kwargs):

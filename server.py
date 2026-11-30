@@ -5,7 +5,9 @@ model is scored on two sets that no hospital trained on:
 - a validation set held by the server, used to pick the best round (highest
   validation AUC) and the decision threshold (Youden's J)
 - a test set, used only to report results, never to make choices
-The best round is saved together with its preprocessing and threshold.
+The best round is saved together with its preprocessing and threshold, in
+runs/ by default, or in the project root (the deployed prediction models)
+when "output-dir" is "." (simulate.py --deploy).
 """
 
 import os
@@ -16,7 +18,7 @@ from flwr.app import ArrayRecord, ConfigRecord, Context, MetricRecord  # noqa: E
 from flwr.serverapp import Grid, ServerApp  # noqa: E402
 from flwr.serverapp.strategy import FedAvg, FedProx  # noqa: E402
 
-from data import meta_path, model_path, prepare, write_json_atomic  # noqa: E402
+from data import RUNS_DIR, meta_path, model_path, prepare, write_json_atomic  # noqa: E402
 from model import create_model  # noqa: E402
 from training import evaluate  # noqa: E402
 
@@ -32,12 +34,15 @@ DEFAULTS = {
     "target-epsilon": 0.0,  # 0 = differential privacy off
     "strategy": "fedavg",  # "fedavg" or "fedprox"
     "proximal-mu": 0.1,  # FedProx only
+    "output-dir": RUNS_DIR,  # "." replaces the deployed prediction models
 }
 
 
 def get_evaluate_fn(cfg):
     d = prepare(cfg["data-path"])
     name = d["name"]
+    out = cfg["output-dir"]
+    os.makedirs(out, exist_ok=True)
     results_log = []
     best = {"val_auc": -1.0}
 
@@ -52,9 +57,9 @@ def get_evaluate_fn(cfg):
         # keep the round with the best VALIDATION AUC (the test set is never used to choose)
         if server_round > 0 and metrics["val_auc"] > best["val_auc"]:
             best["val_auc"] = metrics["val_auc"]
-            model.save(model_path(name))
+            model.save(model_path(name, out))
             write_json_atomic(
-                meta_path(name),
+                meta_path(name, out),
                 {
                     "dataset": name,
                     "best_round": server_round,
@@ -73,7 +78,7 @@ def get_evaluate_fn(cfg):
                 },
                 indent=2,
             )
-            print(f"Round {server_round}: new best model saved as {model_path(name)}")
+            print(f"Round {server_round}: new best model saved as {model_path(name, out)}")
 
         return MetricRecord({k: float(v) for k, v in metrics.items()})
 

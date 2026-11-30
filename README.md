@@ -9,6 +9,8 @@ pinned: false
 
 # PrivaMed - Federated Learning for Medical AI
 
+[![tests](https://github.com/nmaaitall/PrivaMed/actions/workflows/tests.yml/badge.svg)](https://github.com/nmaaitall/PrivaMed/actions/workflows/tests.yml)
+
 A privacy-preserving federated learning system that trains AI models across multiple hospitals without sharing patient data, with optional patient-level differential privacy.
 
 ## 🎯 Live Demo
@@ -61,6 +63,9 @@ The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, s
 - **Honest Model Selection**: Best round and decision threshold are picked on validation data, never on the test set
 - **Differential Privacy**: Patient-level DP-SGD with a selectable privacy budget (ε = 8, 3 or 1)
 - **Multi-Disease Prediction**: Instant risk assessment for diabetes and heart disease
+- **Explainable Predictions**: Every prediction shows how each value moved the risk score (Integrated Gradients), and missing values are filled with the training average instead of zero
+- **Safe Deployment**: Training from the dashboard is saved under `runs/` and never replaces the deployed prediction models
+- **Tested**: 34 pytest tests (data pipeline, privacy accounting, FedProx, explanations, API) run on every push with GitHub Actions
 - **Medical Metrics**: Accuracy, AUC, Recall, Precision and F1 every round
 - **Input Validation**: Uploaded CSVs and prediction inputs are checked before use
 - **No Telemetry**: Flower usage telemetry is switched off
@@ -78,12 +83,15 @@ PrivaMed/
 ├── data.py                 # Shared data pipeline (split, preprocessing, hospital partitions)
 ├── privacy.py              # DP-SGD training and epsilon accounting
 ├── model.py                # Neural network definition
+├── explain.py              # Per-prediction explanations (Integrated Gradients)
 ├── results.py              # Plot the latest training run
+├── tests/                  # pytest suite
+├── runs/                   # Dashboard / simulation runs (not deployed, git-ignored)
 ├── experiments/            # Comparison results (results.json, comparison.png)
-├── diabetes_model.keras    # Trained diabetes model
-├── diabetes_meta.json      # Diabetes preprocessing + metrics
-├── heart_model.keras       # Trained heart disease model
-├── heart_meta.json         # Heart preprocessing + metrics
+├── diabetes_model.keras    # Deployed diabetes model
+├── diabetes_meta.json      # Diabetes preprocessing, threshold + metrics
+├── heart_model.keras       # Deployed heart disease model
+├── heart_meta.json         # Heart preprocessing, threshold + metrics
 ├── templates/
 │   ├── landing.html        # Marketing page
 │   ├── index.html          # Training dashboard
@@ -116,6 +124,21 @@ python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0.3 --strategy fed
 
 # Full comparison: local only vs FedAvg vs FedProx vs centralized (about 30 minutes)
 python3 experiments.py --data diabetes.csv heart.csv --seeds 3
+
+# Replace the deployed prediction model (otherwise runs are saved under runs/)
+python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0 --deploy
+```
+
+Run the tests:
+```bash
+pip install pytest
+pytest -q
+```
+
+Run with Docker (the same image as the Hugging Face Space):
+```bash
+docker build -t privamed .
+docker run -p 7860:7860 privamed
 ```
 
 ## 📈 Results
@@ -181,6 +204,8 @@ The DP table was measured before the validation split was added, so its AUC valu
 - Flask
 - Pandas
 - Chart.js
+- pytest + GitHub Actions
+- Docker (Hugging Face Spaces)
 
 ## 💡 Use Cases
 
