@@ -26,8 +26,9 @@ PrivaMed lets hospitals collaboratively train medical AI models while raw patien
 
 1. **Local Training**: Each hospital (a Flower `ClientApp`) trains on its own data, and raw records never leave it
 2. **Weight Sharing**: Only model parameters are sent to the central server
-3. **FedAvg Aggregation**: The server (a Flower `ServerApp`) combines the weights into a stronger global model
-4. **Global Evaluation**: The global model is scored every round on a held-out test set that no hospital trained on, and the best round is saved
+3. **Aggregation**: The server (a Flower `ServerApp`) combines the weights into a stronger global model with FedAvg or FedProx
+4. **Validation**: The server scores the global model every round on its own validation set, keeps the round with the best validation AUC, and picks the decision threshold there (Youden's J)
+5. **Testing**: Results are reported on a separate test set that is never used to make any choice
 
 ## 🔐 Differential Privacy
 
@@ -46,9 +47,9 @@ This is record-level (per-patient) privacy, which protects each patient's contri
 All hospitals and the server share one deterministic pipeline (`data.py`):
 
 - **Duplicate removal**: `heart.csv` has 1025 rows but only 302 unique patients. Duplicates appearing in both train and test inflate accuracy.
-- **Stratified, shuffled train/test split** (80/20, fixed seed)
+- **Stratified, shuffled split** (fixed seed): 20% test, then 20% of the rest as the server's validation set, and the remainder as hospital training data
 - **Missing values**: impossible zeros in the diabetes data (Glucose, BloodPressure, SkinThickness, Insulin, BMI) are replaced with the training median
-- **Standardization** fitted on the training split only, so nothing leaks from the test set
+- **Standardization** fitted on the training split only, so nothing leaks from the validation or test sets
 - **Hospital partitions**: the training data is split between 2-10 hospitals, either IID (every hospital sees the same mix of patients) or non-IID with a Dirichlet(α) split, where a lower α makes hospitals more different
 
 The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, so the prediction page transforms user input exactly the way the model was trained.
@@ -56,7 +57,8 @@ The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, s
 ## 📊 Features
 
 - **Federated Training Dashboard**: Real-time visualization of distributed training
-- **Configurable Federation**: Choose 2-10 hospitals and how different their patients are (IID or non-IID)
+- **Configurable Federation**: Choose 2-10 hospitals, how different their patients are (IID or non-IID), and FedAvg or FedProx
+- **Honest Model Selection**: Best round and decision threshold are picked on validation data, never on the test set
 - **Differential Privacy**: Patient-level DP-SGD with a selectable privacy budget (ε = 8, 3 or 1)
 - **Multi-Disease Prediction**: Instant risk assessment for diabetes and heart disease
 - **Medical Metrics**: Accuracy, AUC, Recall, Precision and F1 every round
@@ -69,12 +71,15 @@ The fitted preprocessing is saved next to each model in `<dataset>_meta.json`, s
 PrivaMed/
 ├── app.py                  # Flask web application
 ├── simulate.py             # Runs a federated simulation (Flower + Ray)
+├── experiments.py          # Local vs FedAvg vs FedProx vs Centralized comparison
+├── training.py             # Local training (FedAvg / FedProx), threshold and evaluation
 ├── server.py               # Flower ServerApp (FedAvg, evaluation, best-model saving)
 ├── client.py               # Flower ClientApp (local training at each hospital)
 ├── data.py                 # Shared data pipeline (split, preprocessing, hospital partitions)
 ├── privacy.py              # DP-SGD training and epsilon accounting
 ├── model.py                # Neural network definition
 ├── results.py              # Plot the latest training run
+├── experiments/            # Comparison results (results.json, comparison.png)
 ├── diabetes_model.keras    # Trained diabetes model
 ├── diabetes_meta.json      # Diabetes preprocessing + metrics
 ├── heart_model.keras       # Trained heart disease model
@@ -105,39 +110,62 @@ python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0
 
 # 5 hospitals with differential privacy: every patient gets epsilon <= 3
 python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0 --epsilon 3
+
+# FedProx instead of FedAvg
+python3 simulate.py --data diabetes.csv --hospitals 5 --alpha 0.3 --strategy fedprox --mu 0.1
+
+# Full comparison: local only vs FedAvg vs FedProx vs centralized (about 30 minutes)
+python3 experiments.py --data diabetes.csv heart.csv --seeds 3
 ```
 
 ## 📈 Results
 
-5 simulated hospitals (IID), 5 federated rounds, evaluated on a held-out test set that no hospital trained on:
+All numbers are on the held-out test set, with the decision threshold chosen on validation data.
+
+### Deployed models (5 IID hospitals, FedAvg, 5 rounds)
 
 | Dataset | Accuracy | AUC | Recall |
 |---|---|---|---|
-| Diabetes (768 patients) | ~71-72% | ~0.81 | ~0.56 |
-| Heart Disease (302 unique patients) | ~74% | ~0.85 | ~0.73 |
+| Diabetes (768 patients) | ~73% | ~0.82 | ~0.87 |
+| Heart Disease (302 unique patients) | ~84% | ~0.89 | ~0.76 |
 
 Recall matters most in a medical setting because a missed patient costs more than a false alarm.
 
-### Effect of non-IID hospitals (Diabetes, 5 hospitals)
+### Local vs federated vs centralized (5 hospitals, mean of 3 runs)
 
-| Patient distribution | Accuracy | AUC | Recall |
-|---|---|---|---|
-| IID (similar hospitals) | ~72% | ~0.82 | ~0.56 |
-| Non-IID, α = 1.0 | ~71% | ~0.82 | ~0.43 |
-| Non-IID, α = 0.3 | ~71% | ~0.82 | ~0.19 |
+![Comparison](experiments/comparison.png)
 
-When hospitals see very different patients, accuracy barely moves but recall collapses: the global model misses most diabetic patients. Accuracy alone hides this, which is why PrivaMed tracks recall every round.
+Test AUC:
+
+| Dataset | Hospitals | Local only | FedAvg | FedProx (μ=0.1) | Centralized |
+|---|---|---|---|---|---|
+| Diabetes | IID | 0.79 | 0.80 | 0.80 | 0.80 |
+| Diabetes | non-IID α=1.0 | 0.75 | 0.78 | 0.78 | 0.81 |
+| Diabetes | non-IID α=0.3 | 0.68 | 0.82 | 0.79 | 0.81 |
+| Heart | IID | 0.84 | 0.86 | 0.84 | 0.89 |
+| Heart | non-IID α=1.0 | 0.80 | 0.86 | 0.87 | 0.88 |
+| Heart | non-IID α=0.3 | 0.78 | 0.85 | 0.85 | 0.88 |
+
+- **Federated learning beats training alone in every setting**, and the gap grows as hospitals become more different: with very different hospitals (α=0.3) a diabetes model trained by one hospital reaches AUC 0.68, while FedAvg reaches 0.82.
+- **FedAvg comes close to pooling all the data** (within ~0.03 AUC) without moving any patient record.
+- **FedProx gave no consistent gain over FedAvg** here: the differences are within run-to-run variation. With only 5 rounds and small hospitals, FedAvg is already stable.
+
+### What fixed the "recall collapse"
+
+Before validation-based thresholds, non-IID training looked like it destroyed recall (0.56 → 0.19 at α=0.3) while accuracy stayed flat. The model was still ranking patients well (AUC unchanged); the fixed 0.5 threshold was the problem. Choosing the threshold on validation data brings recall at α=0.3 back to ~0.80.
 
 ### Privacy vs. utility (5 IID hospitals, mean of 3 runs)
 
-| Privacy budget | Diabetes AUC | Diabetes Recall | Heart AUC | Heart Recall |
-|---|---|---|---|---|
-| No DP | 0.81 | 0.53 | 0.88 | 0.84 |
-| ε = 8 | 0.75 | 0.50 | 0.79 | 0.86 |
-| ε = 3 | 0.69 | 0.44 | 0.70 | 0.89 |
-| ε = 1 | 0.59 | 0.30 | — | — |
+| Privacy budget | Diabetes AUC | Heart AUC |
+|---|---|---|
+| No DP | 0.81 | 0.88 |
+| ε = 8 | 0.75 | 0.79 |
+| ε = 3 | 0.69 | 0.70 |
+| ε = 1 | 0.59 | — |
 
-Stronger privacy costs accuracy, and the cost is high here because each hospital holds only ~50-120 patients: DP noise is easier to absorb with larger datasets. DP runs also vary more from run to run (standard deviation of AUC up to ±0.15 at ε = 1).
+Stronger privacy costs accuracy, and the cost is high here because each hospital holds only ~40-100 patients: DP noise is easier to absorb with larger datasets. DP runs also vary more from run to run (standard deviation of AUC up to ±0.15 at ε = 1).
+
+The DP table was measured before the validation split was added, so its AUC values come from slightly larger hospitals. With the validation-chosen threshold, a single ε = 3 diabetes run keeps recall at ~0.74.
 
 > Earlier versions reported higher heart-disease accuracy, which came from duplicate patients appearing in both the train and test sets. The numbers above use deduplicated data.
 

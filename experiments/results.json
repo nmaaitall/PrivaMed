@@ -1,0 +1,457 @@
+{
+  "_config": {
+    "hospitals": 5,
+    "seeds": 3,
+    "rounds": 5,
+    "local_epochs": 5,
+    "fedprox_mu": 0.1
+  },
+  "diabetes": {
+    "IID": {
+      "Local only": {
+        "auc": {
+          "mean": 0.7901,
+          "std": 0.0023
+        },
+        "recall": {
+          "mean": 0.721,
+          "std": 0.0326
+        },
+        "accuracy": {
+          "mean": 0.7078,
+          "std": 0.0087
+        },
+        "f1": {
+          "mean": 0.6327,
+          "std": 0.0154
+        }
+      },
+      "FedAvg": {
+        "auc": {
+          "mean": 0.8044,
+          "std": 0.009
+        },
+        "recall": {
+          "mean": 0.7407,
+          "std": 0.04
+        },
+        "accuracy": {
+          "mean": 0.71,
+          "std": 0.0061
+        },
+        "f1": {
+          "mean": 0.6414,
+          "std": 0.0076
+        }
+      },
+      "FedProx": {
+        "auc": {
+          "mean": 0.8031,
+          "std": 0.0037
+        },
+        "recall": {
+          "mean": 0.6852,
+          "std": 0.0151
+        },
+        "accuracy": {
+          "mean": 0.7186,
+          "std": 0.011
+        },
+        "f1": {
+          "mean": 0.6308,
+          "std": 0.0095
+        }
+      },
+      "Centralized": {
+        "auc": {
+          "mean": 0.802,
+          "std": 0.0063
+        },
+        "recall": {
+          "mean": 0.6234,
+          "std": 0.0776
+        },
+        "accuracy": {
+          "mean": 0.7078,
+          "std": 0.0191
+        },
+        "f1": {
+          "mean": 0.5972,
+          "std": 0.0453
+        }
+      }
+    },
+    "non-IID \u03b1=1.0": {
+      "Local only": {
+        "auc": {
+          "mean": 0.7453,
+          "std": 0.0043
+        },
+        "recall": {
+          "mean": 0.6815,
+          "std": 0.0209
+        },
+        "accuracy": {
+          "mean": 0.6857,
+          "std": 0.0065
+        },
+        "f1": {
+          "mean": 0.6022,
+          "std": 0.0064
+        }
+      },
+      "FedAvg": {
+        "auc": {
+          "mean": 0.7812,
+          "std": 0.0171
+        },
+        "recall": {
+          "mean": 0.6728,
+          "std": 0.0531
+        },
+        "accuracy": {
+          "mean": 0.7056,
+          "std": 0.011
+        },
+        "f1": {
+          "mean": 0.6149,
+          "std": 0.0259
+        }
+      },
+      "FedProx": {
+        "auc": {
+          "mean": 0.7827,
+          "std": 0.0259
+        },
+        "recall": {
+          "mean": 0.6543,
+          "std": 0.1772
+        },
+        "accuracy": {
+          "mean": 0.6991,
+          "std": 0.0162
+        },
+        "f1": {
+          "mean": 0.5918,
+          "std": 0.0794
+        }
+      },
+      "Centralized": {
+        "auc": {
+          "mean": 0.8075,
+          "std": 0.0113
+        },
+        "recall": {
+          "mean": 0.6852,
+          "std": 0.1142
+        },
+        "accuracy": {
+          "mean": 0.7381,
+          "std": 0.0123
+        },
+        "f1": {
+          "mean": 0.6427,
+          "std": 0.0501
+        }
+      }
+    },
+    "non-IID \u03b1=0.3": {
+      "Local only": {
+        "auc": {
+          "mean": 0.6807,
+          "std": 0.0251
+        },
+        "recall": {
+          "mean": 0.6111,
+          "std": 0.0218
+        },
+        "accuracy": {
+          "mean": 0.6429,
+          "std": 0.0112
+        },
+        "f1": {
+          "mean": 0.547,
+          "std": 0.0191
+        }
+      },
+      "FedAvg": {
+        "auc": {
+          "mean": 0.8169,
+          "std": 0.0036
+        },
+        "recall": {
+          "mean": 0.8025,
+          "std": 0.0611
+        },
+        "accuracy": {
+          "mean": 0.7381,
+          "std": 0.0311
+        },
+        "f1": {
+          "mean": 0.6831,
+          "std": 0.013
+        }
+      },
+      "FedProx": {
+        "auc": {
+          "mean": 0.7933,
+          "std": 0.0061
+        },
+        "recall": {
+          "mean": 0.7778,
+          "std": 0.0756
+        },
+        "accuracy": {
+          "mean": 0.6818,
+          "std": 0.0265
+        },
+        "f1": {
+          "mean": 0.631,
+          "std": 0.0225
+        }
+      },
+      "Centralized": {
+        "auc": {
+          "mean": 0.8125,
+          "std": 0.0144
+        },
+        "recall": {
+          "mean": 0.642,
+          "std": 0.1029
+        },
+        "accuracy": {
+          "mean": 0.7186,
+          "std": 0.0239
+        },
+        "f1": {
+          "mean": 0.6116,
+          "std": 0.0581
+        }
+      }
+    }
+  },
+  "heart": {
+    "IID": {
+      "Local only": {
+        "auc": {
+          "mean": 0.838,
+          "std": 0.0112
+        },
+        "recall": {
+          "mean": 0.6505,
+          "std": 0.0475
+        },
+        "accuracy": {
+          "mean": 0.7257,
+          "std": 0.019
+        },
+        "f1": {
+          "mean": 0.7142,
+          "std": 0.0261
+        }
+      },
+      "FedAvg": {
+        "auc": {
+          "mean": 0.8579,
+          "std": 0.0149
+        },
+        "recall": {
+          "mean": 0.7374,
+          "std": 0.1647
+        },
+        "accuracy": {
+          "mean": 0.7705,
+          "std": 0.0232
+        },
+        "f1": {
+          "mean": 0.7697,
+          "std": 0.0479
+        }
+      },
+      "FedProx": {
+        "auc": {
+          "mean": 0.842,
+          "std": 0.0241
+        },
+        "recall": {
+          "mean": 0.5556,
+          "std": 0.1
+        },
+        "accuracy": {
+          "mean": 0.6994,
+          "std": 0.0205
+        },
+        "f1": {
+          "mean": 0.6611,
+          "std": 0.0577
+        }
+      },
+      "Centralized": {
+        "auc": {
+          "mean": 0.8856,
+          "std": 0.0143
+        },
+        "recall": {
+          "mean": 0.6667,
+          "std": 0.0892
+        },
+        "accuracy": {
+          "mean": 0.776,
+          "std": 0.047
+        },
+        "f1": {
+          "mean": 0.7597,
+          "std": 0.0631
+        }
+      }
+    },
+    "non-IID \u03b1=1.0": {
+      "Local only": {
+        "auc": {
+          "mean": 0.8024,
+          "std": 0.0109
+        },
+        "recall": {
+          "mean": 0.6283,
+          "std": 0.0524
+        },
+        "accuracy": {
+          "mean": 0.7027,
+          "std": 0.0041
+        },
+        "f1": {
+          "mean": 0.6887,
+          "std": 0.0197
+        }
+      },
+      "FedAvg": {
+        "auc": {
+          "mean": 0.8607,
+          "std": 0.024
+        },
+        "recall": {
+          "mean": 0.5151,
+          "std": 0.0892
+        },
+        "accuracy": {
+          "mean": 0.7049,
+          "std": 0.0402
+        },
+        "f1": {
+          "mean": 0.6494,
+          "std": 0.0679
+        }
+      },
+      "FedProx": {
+        "auc": {
+          "mean": 0.8687,
+          "std": 0.0106
+        },
+        "recall": {
+          "mean": 0.798,
+          "std": 0.0869
+        },
+        "accuracy": {
+          "mean": 0.7869,
+          "std": 0.0232
+        },
+        "f1": {
+          "mean": 0.8,
+          "std": 0.0335
+        }
+      },
+      "Centralized": {
+        "auc": {
+          "mean": 0.8831,
+          "std": 0.0039
+        },
+        "recall": {
+          "mean": 0.6364,
+          "std": 0.0429
+        },
+        "accuracy": {
+          "mean": 0.7705,
+          "std": 0.0232
+        },
+        "f1": {
+          "mean": 0.7492,
+          "std": 0.031
+        }
+      }
+    },
+    "non-IID \u03b1=0.3": {
+      "Local only": {
+        "auc": {
+          "mean": 0.7842,
+          "std": 0.0244
+        },
+        "recall": {
+          "mean": 0.6667,
+          "std": 0.0832
+        },
+        "accuracy": {
+          "mean": 0.6973,
+          "std": 0.0194
+        },
+        "f1": {
+          "mean": 0.6947,
+          "std": 0.038
+        }
+      },
+      "FedAvg": {
+        "auc": {
+          "mean": 0.8514,
+          "std": 0.0036
+        },
+        "recall": {
+          "mean": 0.7475,
+          "std": 0.0937
+        },
+        "accuracy": {
+          "mean": 0.7705,
+          "std": 0.0232
+        },
+        "f1": {
+          "mean": 0.7766,
+          "std": 0.0342
+        }
+      },
+      "FedProx": {
+        "auc": {
+          "mean": 0.8445,
+          "std": 0.0178
+        },
+        "recall": {
+          "mean": 0.6768,
+          "std": 0.2133
+        },
+        "accuracy": {
+          "mean": 0.7268,
+          "std": 0.0761
+        },
+        "f1": {
+          "mean": 0.7086,
+          "std": 0.1292
+        }
+      },
+      "Centralized": {
+        "auc": {
+          "mean": 0.8824,
+          "std": 0.0089
+        },
+        "recall": {
+          "mean": 0.5758,
+          "std": 0.0429
+        },
+        "accuracy": {
+          "mean": 0.7377,
+          "std": 0.0232
+        },
+        "f1": {
+          "mean": 0.7028,
+          "std": 0.0334
+        }
+      }
+    }
+  }
+}

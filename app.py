@@ -20,6 +20,7 @@ NUM_ROUNDS = 5
 ALLOWED_HOSPITALS = {2, 3, 5, 8, 10}
 ALLOWED_ALPHAS = {0.0, 1.0, 0.3}  # 0 = IID, 1.0 = non-IID, 0.3 = very non-IID
 ALLOWED_EPSILONS = {0.0, 8.0, 3.0, 1.0}  # 0 = differential privacy off
+ALLOWED_STRATEGIES = {"fedavg", "fedprox"}
 RESULTS_FILE = "training_results.json"
 HOSPITALS_FILE = "hospitals.json"
 LOG_FILE = "training.log"
@@ -65,7 +66,7 @@ def load_artifacts(name):
     return _model_cache[name]["model"], _model_cache[name]["meta"]
 
 
-def run_training(file_path, num_hospitals, alpha, epsilon):
+def run_training(file_path, num_hospitals, alpha, epsilon, strategy):
     training_status.update(running=True, finished=False, error=None)
     write_json_atomic(RESULTS_FILE, [])
     write_json_atomic(HOSPITALS_FILE, {})
@@ -77,6 +78,7 @@ def run_training(file_path, num_hospitals, alpha, epsilon):
         "--alpha", str(alpha),
         "--rounds", str(NUM_ROUNDS),
         "--epsilon", str(epsilon),
+        "--strategy", strategy,
     ]
     with open(LOG_FILE, "w") as log:
         result = subprocess.run(command, stdout=log, stderr=subprocess.STDOUT)
@@ -130,20 +132,28 @@ def predict_result():
     except ValueError:
         return jsonify({"error": "All inputs must be numbers"}), 400
 
-    model, meta = load_artifacts(diagnosis_type)
+    try:
+        model, meta = load_artifacts(diagnosis_type)
+    except Exception as exc:  # e.g. a model saved by an incompatible Keras version
+        app.logger.exception("Could not load %s model", diagnosis_type)
+        return jsonify({"error": f"Could not load the {spec['disease']} model: {exc.__class__.__name__}. "
+                                 "Retrain it from the dashboard."}), 503
     if model is None:
         return jsonify({"error": f"No trained {spec['disease']} model yet. Train it first."}), 503
 
     X = transform(np.array([features]), meta["preprocessing"])
     prediction = float(model.predict(X, verbose=0)[0][0])
 
-    risk = "High Risk" if prediction > 0.5 else "Low Risk"
-    confidence = prediction if prediction > 0.5 else 1 - prediction
+    # threshold chosen on the validation set during training (Youden's J)
+    threshold = float(meta.get("threshold", 0.5))
+    risk = "High Risk" if prediction >= threshold else "Low Risk"
+    confidence = prediction if prediction >= threshold else 1 - prediction
 
     return jsonify({
         "risk": risk,
         "confidence": round(confidence * 100, 1),
         "probability": round(prediction * 100, 1),
+        "threshold": round(threshold * 100, 1),
         "disease": spec["disease"],
         "model_metrics": meta.get("metrics", {}),
     })
@@ -158,11 +168,15 @@ def start_training():
         num_hospitals = int(request.form.get("hospitals", 5))
         alpha = float(request.form.get("alpha", 1.0))
         epsilon = float(request.form.get("epsilon", 0))
+        strategy = request.form.get("strategy", "fedavg")
     except ValueError:
         return jsonify({"status": "error", "error": "Invalid training settings"}), 400
     if (num_hospitals not in ALLOWED_HOSPITALS or alpha not in ALLOWED_ALPHAS
-            or epsilon not in ALLOWED_EPSILONS):
+            or epsilon not in ALLOWED_EPSILONS or strategy not in ALLOWED_STRATEGIES):
         return jsonify({"status": "error", "error": "Invalid training settings"}), 400
+    if epsilon > 0 and strategy == "fedprox":
+        return jsonify({"status": "error",
+                         "error": "FedProx with differential privacy is not supported yet. Use FedAvg."}), 400
 
     file_path = "diabetes.csv"
 
@@ -177,7 +191,7 @@ def start_training():
         if error:
             return jsonify({"status": "error", "error": error}), 400
 
-    thread = threading.Thread(target=run_training, args=(file_path, num_hospitals, alpha, epsilon), daemon=True)
+    thread = threading.Thread(target=run_training, args=(file_path, num_hospitals, alpha, epsilon, strategy), daemon=True)
     thread.start()
     return jsonify({"status": "started"})
 

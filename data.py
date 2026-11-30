@@ -4,8 +4,12 @@ Every hospital (client) and the server use exactly the same deterministic
 pipeline, so they all agree on the train/test split and on preprocessing:
 
 1. Drop duplicate patient rows (heart.csv has 1025 rows but only 302 unique).
-2. Stratified, shuffled train/test split with a fixed seed.
-3. Preprocessing is fitted on the TRAIN split only (no test leakage):
+2. Stratified, shuffled split with a fixed seed into:
+   - test (20%): untouched until the final report
+   - validation (20% of the rest): held by the server to pick the best round
+     and the decision threshold, so the test set is never used for choices
+   - train: divided between the hospitals
+3. Preprocessing is fitted on the TRAIN split only (no leakage):
    - impossible zero values (e.g. Glucose = 0) are treated as missing and
      replaced with the train median of that column
    - features are standardized with the train mean / std
@@ -29,6 +33,7 @@ from sklearn.model_selection import train_test_split
 
 SEED = 42
 TEST_SIZE = 0.2
+VAL_SIZE = 0.2  # share of the non-test data held by the server for validation
 
 # Columns where 0 is not a real measurement and means "missing".
 ZERO_AS_MISSING = {
@@ -190,7 +195,10 @@ def prepare(file_path):
     """Full pipeline: returns transformed splits plus everything needed to save."""
     name = dataset_name(file_path)
     X, y, feature_names, target_name = load_raw(file_path)
-    X_train, X_test, y_train, y_test = split(X, y)
+    X_rest, X_test, y_rest, y_test = split(X, y)
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_rest, y_rest, test_size=VAL_SIZE, random_state=SEED, stratify=y_rest
+    )
     prep = fit_preprocessor(X_train, feature_names, name)
     prep["target_name"] = target_name
     return {
@@ -198,6 +206,8 @@ def prepare(file_path):
         "prep": prep,
         "X_train": transform(X_train, prep),
         "y_train": y_train,
+        "X_val": transform(X_val, prep),
+        "y_val": y_val,
         "X_test": transform(X_test, prep),
         "y_test": y_test,
     }

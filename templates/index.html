@@ -19,7 +19,7 @@
         .card h3 { color: #94a3b8; font-size: 13px; margin-bottom: 8px; }
         .card .value { font-size: 28px; font-weight: bold; color: #38bdf8; }
         .card .hint { color: #64748b; font-size: 12px; margin-top: 6px; }
-        .setup { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; display: grid; grid-template-columns: 1fr 0.7fr 1.3fr 1.3fr; gap: 20px; align-items: start; }
+        .setup { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start; }
         .setup h3 { color: #94a3b8; font-size: 13px; margin-bottom: 10px; }
         .setup select { width: 100%; background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 11px 12px; color: #e2e8f0; font-size: 14px; }
         .setup select:focus { outline: none; border-color: #38bdf8; }
@@ -46,7 +46,7 @@
         .btn:disabled { background: #334155; color: #64748b; cursor: not-allowed; }
         .rounds { background: #1e293b; border-radius: 12px; padding: 24px; border: 1px solid #334155; margin-bottom: 30px; }
         .rounds h2 { margin-bottom: 16px; font-size: 16px; color: #94a3b8; }
-        .round-row { display: grid; grid-template-columns: repeat(5, 1fr); padding: 12px 0; border-bottom: 1px solid #334155; font-size: 14px; }
+        .round-row { display: grid; grid-template-columns: repeat(6, 1fr); padding: 12px 0; border-bottom: 1px solid #334155; font-size: 14px; }
         .round-row:last-child { border-bottom: none; }
         .round-row.head { color: #64748b; font-size: 12px; }
         .status-bar { background: #1e293b; border-radius: 12px; padding: 20px 24px; border: 1px solid #334155; margin-bottom: 30px; display: flex; align-items: center; justify-content: space-between; }
@@ -126,6 +126,14 @@
                 <div class="help">Real hospitals see different patients. Lower α means each hospital's mix of sick and healthy patients differs more.</div>
             </div>
             <div>
+                <h3>STRATEGY</h3>
+                <select id="strategySelect">
+                    <option value="fedavg" selected>FedAvg</option>
+                    <option value="fedprox">FedProx (μ = 0.1)</option>
+                </select>
+                <div class="help">FedProx keeps each hospital's local training close to the global model, which helps when hospitals see very different patients.</div>
+            </div>
+            <div>
                 <h3>PATIENT PRIVACY</h3>
                 <select id="epsilonSelect">
                     <option value="0" selected>Off (no differential privacy)</option>
@@ -163,6 +171,7 @@
 
         <div class="rounds">
             <h2>Training Rounds</h2>
+            <p style="color:#64748b; font-size:12px; margin:-8px 0 12px;">Scores on the held-out test set, using the decision threshold picked on the server's validation set. The round with the best validation AUC is saved.</p>
             <div id="roundsTable">
                 <p style="color:#475569; font-size:14px;">No training data yet.</p>
             </div>
@@ -228,6 +237,7 @@
             formData.append('hospitals', document.getElementById('hospitalsSelect').value);
             formData.append('alpha', document.getElementById('alphaSelect').value);
             formData.append('epsilon', document.getElementById('epsilonSelect').value);
+            formData.append('strategy', document.getElementById('strategySelect').value);
 
             setButton(true);
             fetch('/start_training', { method: 'POST', body: formData })
@@ -325,7 +335,7 @@
 
         function updateRoundsTable(rounds) {
             const table = document.getElementById('roundsTable');
-            table.innerHTML = '<div class="round-row head"><span>Round</span><span>Loss</span><span>Accuracy</span><span>AUC</span><span>Recall</span></div>';
+            table.innerHTML = '<div class="round-row head"><span>Round</span><span>Loss</span><span>Accuracy</span><span>AUC</span><span>Recall</span><span>Threshold</span></div>';
             rounds.forEach(r => {
                 const row = document.createElement('div');
                 row.className = 'round-row';
@@ -333,7 +343,8 @@
                     <span>${r.loss}</span>
                     <span style="color:#34d399">${pct(r.accuracy)}</span>
                     <span style="color:#a78bfa">${r.auc !== undefined ? r.auc.toFixed(2) : '—'}</span>
-                    <span style="color:#f87171">${r.recall !== undefined ? pct(r.recall) : '—'}</span>`;
+                    <span style="color:#f87171">${r.recall !== undefined ? pct(r.recall) : '—'}</span>
+                    <span style="color:#94a3b8">${r.threshold !== undefined ? r.threshold.toFixed(2) : '0.50'}</span>`;
                 table.appendChild(row);
             });
         }

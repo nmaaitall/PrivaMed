@@ -30,6 +30,7 @@
         .result .risk.high { color: #f87171; }
         .result .risk.low { color: #34d399; }
         .result .prob { color: #94a3b8; font-size: 15px; }
+        .result .disclaimer { color: #64748b; font-size: 12px; margin-top: 14px; }
         .result .confidence { font-size: 18px; margin-top: 8px; }
         .coming-soon { background: #1e293b; border-radius: 12px; padding: 60px 30px; border: 1px solid #334155; text-align: center; display: none; }
         .coming-soon h3 { font-size: 24px; color: #94a3b8; margin-bottom: 12px; }
@@ -169,6 +170,7 @@
             <div class="risk" id="riskLabel"></div>
             <div class="confidence" id="confidenceLabel"></div>
             <div class="prob" id="probLabel"></div>
+            <div class="disclaimer">Research demo only. This is not a medical diagnosis or medical advice.</div>
         </div>
     </div>
 
@@ -235,10 +237,18 @@
                     const confidenceLabel = document.getElementById("confidenceLabel");
                     const probLabel = document.getElementById("probLabel");
 
+                    if (res.error) {
+                        riskLabel.textContent = res.error;
+                        riskLabel.className = "risk";
+                        confidenceLabel.textContent = "";
+                        probLabel.textContent = "";
+                        result.style.display = "block";
+                        return;
+                    }
                     riskLabel.textContent = res.risk;
                     riskLabel.className = "risk " + (res.risk === "High Risk" ? "high" : "low");
-                    confidenceLabel.textContent = "Confidence: " + res.confidence + "%";
-                    probLabel.textContent = res.disease + " Probability: " + res.probability + "%";
+                    confidenceLabel.textContent = res.disease + " risk score: " + res.probability + "%";
+                    probLabel.textContent = "High risk from " + res.threshold + "% (threshold chosen on validation data to balance sensitivity and specificity)";
                     result.style.display = "block";
                 });
         }

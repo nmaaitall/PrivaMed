@@ -7,6 +7,8 @@ Example:
 --alpha 1.0  hospitals differ moderately (non-IID)
 --alpha 0.3  hospitals differ strongly (very non-IID)
 
+--strategy fedprox --mu 0.1   FedProx instead of FedAvg
+
 --epsilon 0  no differential privacy
 --epsilon 3  every patient gets a (3, 1e-5) differential privacy guarantee
 """
@@ -42,12 +44,16 @@ def main():
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--epsilon", type=float, default=0.0,
                         help="target differential privacy epsilon per patient (0 = off)")
+    parser.add_argument("--strategy", choices=["fedavg", "fedprox"], default="fedavg")
+    parser.add_argument("--mu", type=float, default=0.1, help="FedProx proximal term strength")
     args = parser.parse_args()
 
     if not 2 <= args.hospitals <= 10:
         sys.exit("--hospitals must be between 2 and 10")
     if args.epsilon < 0:
         sys.exit("--epsilon must be 0 (off) or positive")
+    if args.epsilon > 0 and args.strategy == "fedprox":
+        sys.exit("FedProx with differential privacy is not supported yet: use FedAvg with --epsilon")
 
     data_path = os.path.abspath(args.data)
     hospitals = hospital_stats(data_path, args.hospitals, args.alpha)
@@ -61,6 +67,7 @@ def main():
         {
             "num_hospitals": args.hospitals,
             "alpha": args.alpha,
+            "strategy": args.strategy,
             "target_epsilon": args.epsilon or None,
             "delta": DELTA if args.epsilon > 0 else None,
             "hospitals": hospitals,
@@ -74,6 +81,8 @@ def main():
         "alpha": args.alpha,
         "local-epochs": args.epochs,
         "target-epsilon": args.epsilon,
+        "strategy": args.strategy,
+        "proximal-mu": args.mu,
     })
 
     run_simulation(
@@ -92,7 +101,8 @@ def main():
     if completed < args.rounds + 1:
         sys.exit(f"Training did not finish: {completed - 1}/{args.rounds} rounds completed")
     privacy = f", epsilon <= {args.epsilon}" if args.epsilon > 0 else ""
-    print(f"Training finished: {args.rounds} rounds with {args.hospitals} hospitals{privacy}")
+    print(f"Training finished: {args.strategy}, {args.rounds} rounds with "
+          f"{args.hospitals} hospitals{privacy}")
 
 
 if __name__ == "__main__":
